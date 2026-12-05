@@ -684,7 +684,7 @@ const objAddrOpt=sel=>{
 const objectsOpt=sel=>opt([['','— не выбран —'],...D.objects.map(o=>[o.id,objName(o)+(o.status!=='active'?' ('+(D.dict.objStatus[o.status]||'')+')':'')])],sel);
 
 /* ---------- шапка и вкладки ---------- */
-const TABS=()=>[['calls','Звонки и обращения'+(D&&D.newCalls?` <b class="tbadge">${D.newCalls}</b>`:'')],['leads','Заявки'],['tasks','Задачи'],['clients','Клиенты'],['objects','Объекты'],['deals','Сделки'],['kb','Справочник']];
+const TABS=()=>[['calls','Звонки и обращения'+(D&&D.newCalls?` <b class="tbadge">${D.newCalls}</b>`:'')],['leads','Заявки'],['tasks','Задачи'],['clients','Клиенты'],['objects','Объекты'],['deals','Сделки'],['kb','Справочник'],...(owner()?[['admin','Доступ']]:[])];
 function renderHead(){
   // переключатель разделов видят только те, кому открыт раздел «Финансы»
   const sw=$('#appsw'); if(sw) sw.style.display=fin()?'':'none';
@@ -693,7 +693,7 @@ function renderHead(){
   if(ME&&ME.mustChange&&!openPw.shown){openPw.shown=true;setTimeout(()=>openPw(true),300)}
 }
 function render(){
-  if(!TABS().some(t=>t[0]===V.tab))V.tab='calls';
+  if(D&&!TABS().some(t=>t[0]===V.tab))V.tab='calls';
   $('#tabs').innerHTML=TABS().map(([k,l])=>`<a href="#${k}" data-tab="${k}" ${V.tab===k?'aria-current="page"':''}>${l}</a>`).join('');
   $('#addbtn').textContent={leads:'+ Заявка',tasks:'+ Задача',clients:'+ Клиент',objects:'+ Объект',deals:'+ Сделка',inqs:'+ Обращение'}[V.tab]||'+ Заявка';
   $('#addbtn').hidden=!can()||['admin','calls','kb'].includes(V.tab);
