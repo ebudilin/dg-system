@@ -554,6 +554,10 @@ dialog.fullscr .dlg{padding:20px 28px}
 .object-section>h2{font-size:20px;margin:0;padding:0 0 8px;border-bottom:1px solid var(--line)}
 .object-section h3{margin:13px 0 4px;color:var(--ink)}
 .object-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
+.object-tile-wrap{position:relative;min-width:0}
+.object-max-chat{display:inline-flex;align-items:center;padding:5px 9px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--accent);font-size:12px;font-weight:700;text-decoration:none}
+.object-tile-wrap>.object-max-chat{position:absolute;top:10px;right:10px;box-shadow:var(--sh-sm)}
+.object-max-chat:hover,.object-max-chat:focus-visible{border-color:var(--accent);text-decoration:underline}
 button.object-tile{display:flex;flex-direction:column;align-items:stretch;width:100%;height:100%;padding:0;gap:0;overflow:hidden;text-align:left;white-space:normal;border-radius:var(--r-lg);background:var(--surface);color:var(--ink);box-shadow:var(--sh-sm)}
 button.object-tile:hover{border-color:var(--accent);box-shadow:var(--sh)}
 .object-tile:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
@@ -850,6 +854,14 @@ function objectIdentity(o){
   return [o.rooms==='studio'?'Студия':o.rooms?o.rooms+' комн.':'',o.floor!==''&&o.floor!=null?'Этаж '+o.floor:'',o.cadastral?'Кад. № '+o.cadastral:'','ID '+o.id]
     .filter(Boolean).join(' · ');
 }
+function objectMaxChatLink(link){
+  if(!link)return '';
+  try{
+    const url=new URL(link);
+    if(url.protocol!=='https:'||!['max.ru','web.max.ru'].includes(url.host)||url.username||url.password)return '';
+    return `<a class="object-max-chat" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">Чат в MAX</a>`;
+  }catch(_){return ''}
+}
 function objectTile(o, OD, agentPhones){
   const cover=D.objectCovers?.[o.id];
   const image=cover?'<img loading="lazy" decoding="async" src="/files/'+encodeURIComponent(cover.id)+(cover.thumb?'/thumb':'')+'" alt="">':'';
@@ -862,7 +874,7 @@ function objectTile(o, OD, agentPhones){
   const price=money(o.price);
   const agent=uName(o.responsibleId);
   const phone=agentPhones.get(String(o.responsibleId));
-  return `<button type="button" class="object-tile" data-open-object="${esc(o.id)}">
+  return `<div class="object-tile-wrap"><button type="button" class="object-tile" data-open-object="${esc(o.id)}">
     <span class="object-cover"><span aria-hidden="true">Нет фото</span>${image}${objectOfferBadge(o)}</span>
     <span class="object-tile-body">
       <strong class="object-tile-price">${price||'Цена не указана'}${price&&objectOffer(o)==='rent'?' <small>/ мес.</small>':''}</strong>
@@ -877,7 +889,7 @@ function objectTile(o, OD, agentPhones){
       </span>
       <span class="ochip os-${esc(o.status)}">${esc(OD.status[o.status]||o.status||'Статус не указан')}</span>
     </span>
-  </button>`;
+  </button>${objectMaxChatLink(o.maxChatUrl)}</div>`;
 }
 function vObjects(){
   const f=V.of,q=f.q.trim().toLowerCase(),OD=D.dict.obj;
@@ -1137,6 +1149,7 @@ function drawObject(){const c=dlgCtx,x=c.o,o=c.orig,OD=D.dict.obj,res=['flat','h
   form.innerHTML=`<div class="ohead"><div><h2>${o?esc(objName(o)):'Новый объект'}</h2>
       <div class="muted" style="font-size:12px">${esc([OD.kinds[x.kind],x.offer==='rent'?'аренда':'продажа',ppm?NF.format(ppm)+' ₽/м²':'',days!=null?'в экспозиции '+days+' дн.':'',(D.inq||{})[x.id]?'обращений: '+D.inq[x.id].n:''].filter(Boolean).join(' · '))}</div></div>
     <div class="ohead-r">
+      ${objectMaxChatLink(o?.maxChatUrl)}
       ${c.mode==='edit'
         ? `<button type="button" data-mode-view title="Выйти из редактирования">👁 Просмотр</button>`
         : `<button type="button" class="primary" data-mode-edit ${can()?'':'disabled'} title="Редактировать объект">✎ Редактировать</button>`}
@@ -1151,6 +1164,7 @@ function drawObject(){const c=dlgCtx,x=c.o,o=c.orig,OD=D.dict.obj,res=['flat','h
       <label class="f"><span>Ответственный</span><select name="responsibleId">${opt([['','— не назначен —'],...D.users.filter(u=>u.active||u.id===x.responsibleId).map(u=>[u.id,u.name])],x.responsibleId)}</select></label>
       <label class="f span2"><span>Адрес</span><input name="address" value="${esc(x.address)}"></label>
       <label class="f"><span>Метро</span><input name="metro" value="${esc(x.metro)}"></label>
+      ${can()?`<label class="f full"><span>Ссылка на чат MAX</span><input type="url" name="maxChatUrl" maxlength="1000" value="${esc(x.maxChatUrl)}" placeholder="Вставьте ссылку-приглашение из MAX"></label>`:''}
       <label class="f"><span>Вид объекта</span><select name="kind">${opt(Object.entries(OD.kinds),x.kind)}</select></label>
       <label class="f"><span>Тип сделки</span><select name="offer">${opt([['sale','Продажа'],['rent','Аренда']],x.offer)}</select></label>
       <label class="f"><span>Источник</span><input name="source" list="obj-src" value="${esc(x.source)}" placeholder="Выберите или впишите свой"></label>

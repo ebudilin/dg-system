@@ -109,6 +109,17 @@ function cleanAds(a, prev) {
   out.other = str('other' in src ? src.other : (p.other || ''), 3000).trim();
   return out;
 }
+function cleanMaxChatUrl(value) {
+  const link = String(value ?? '').trim();
+  if (!link) return '';
+  try {
+    const url = new URL(link);
+    if (link.length <= 1000 && url.protocol === 'https:' && ['max.ru', 'web.max.ru'].includes(url.host)
+      && !url.username && !url.password) return url.href;
+  } catch (_) {}
+  throw new ApiError('Укажите ссылку на чат MAX, которая начинается с https://max.ru/ или https://web.max.ru/.');
+}
+
 function cleanObject(db, o, prev) {
   const p = prev || {};
   const x = {
@@ -131,6 +142,7 @@ function cleanObject(db, o, prev) {
     lifts: o.lifts === 'none' ? 'none' : numOrBlank(o.lifts), parking: multi(o.parking, D.parking),
     price: numOrBlank(o.price), saleReason: str(o.saleReason, 1000),
     description: str(o.description, 5000), developer: str(o.developer, 200), link: str(o.link, 1000), diskLink: /^https?:\/\//.test(o.diskLink || '') ? str(o.diskLink, 1000) : '', note: str(o.note, 5000),
+    maxChatUrl: Object.hasOwn(o, 'maxChatUrl') ? cleanMaxChatUrl(o.maxChatUrl) : (p.maxChatUrl || ''),
     // договор с собственником
     contractDate: isDate(o.contractDate) ? o.contractDate : '', contractUntil: isDate(o.contractUntil) ? o.contractUntil : '', exclusive: !!o.exclusive,
     // продвижение и расходы
