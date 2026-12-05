@@ -628,6 +628,9 @@ button.object-tile:hover{border-color:var(--accent);box-shadow:var(--sh)}
 #object-page .object-listing-chip:hover{text-decoration:underline}
 #object-page [data-pane=features] .f > :is(span,strong){font-size:15px;font-weight:600;color:var(--ink)}
 #object-page [data-pane=features] .checks label{font-size:15px;line-height:1.45;min-height:28px}
+.notification-actions{margin-top:8px}
+.disc-item.disc-target{background:var(--accent-soft);border-radius:8px;outline:1px solid var(--accent)}
+#object-page [data-pane=hist]>.disc-card{margin-top:16px}
 #object-page .object-task-filter{margin-bottom:10px}
 #object-page #object-task-list{margin-bottom:12px}
 #object-page .object-task-assignee{display:inline-block;font-size:14px;color:var(--ink)}
@@ -710,10 +713,30 @@ button.object-tile:hover{border-color:var(--accent);box-shadow:var(--sh)}
 /* CRM workspace */
 .crm-nav-icon{display:inline-grid;place-items:center;width:22px;flex:none;font-size:17px;line-height:1;font-family:system-ui}
 .crm-desk{padding-top:24px}
-.crm-desk-hero{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;background:var(--brand-cobalt);color:var(--brand-cream);border:1px solid var(--line);padding:clamp(20px,3vw,34px);border-radius:18px}
+.crm-desk-hero{
+  --desk-message-ink:var(--brand-cobalt);
+  --desk-message-muted:#685747;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px 24px;
+  padding:clamp(16px,2.4vw,25px);border:1px solid #e8dfcd;border-radius:16px;
+  background:linear-gradient(112deg,var(--brand-cream),var(--surface) 78%);color:var(--desk-message-ink)
+}
 .brand b,.crm-desk-hero h1,#object-page .ohead h1{font-family:var(--font-display);font-weight:500}
-.crm-desk-hero h1{max-width:28ch;font-size:clamp(26px,3.8vw,44px);letter-spacing:-.03em;line-height:1.13;margin:0;overflow-wrap:anywhere}
-.crm-desk-hero time{font-size:15px;color:var(--brand-cream)}
+.crm-desk-message{min-width:0;padding-left:14px;border-left:2px solid #a68b60}
+.crm-desk-message-kind,.crm-desk-message>a{display:inline-block;font-size:13px;color:var(--desk-message-muted)}
+.crm-desk-message-kind{margin-bottom:5px;font-weight:650}
+.crm-desk-message>a{margin-top:7px;text-underline-offset:3px}
+.crm-desk-hero h1{max-width:39ch;font-size:clamp(23px,3vw,36px);letter-spacing:-.025em;line-height:1.16;margin:0;overflow-wrap:anywhere}
+.crm-desk-hero time{justify-self:end;padding:4px 9px;border:1px solid #e8dfcd;border-radius:999px;font-size:13px;color:var(--desk-message-muted)}
+@media(max-width:600px){
+  .crm-desk-hero{grid-template-columns:minmax(0,1fr)}
+  .crm-desk-hero time{justify-self:start;margin-left:16px}
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .crm-desk-hero{--desk-message-ink:var(--ink);--desk-message-muted:#e4d4bc;background:linear-gradient(112deg,#302a32,var(--surface) 80%);border-color:var(--line)}
+  :root:not([data-theme="light"]) .crm-desk-hero time{border-color:var(--line)}
+}
+:root[data-theme="dark"] .crm-desk-hero{--desk-message-ink:var(--ink);--desk-message-muted:#e4d4bc;background:linear-gradient(112deg,#302a32,var(--surface) 80%);border-color:var(--line)}
+:root[data-theme="dark"] .crm-desk-hero time{border-color:var(--line)}
 .crm-desk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
 .crm-desk-metric{display:flex;flex-direction:column;gap:8px;min-width:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-decoration:none;color:var(--ink)}
 .crm-desk-metric:hover{border-color:var(--accent)}
@@ -721,10 +744,19 @@ button.object-tile:hover{border-color:var(--accent);box-shadow:var(--sh)}
 .crm-desk-metric span{font-size:14px;font-weight:650}
 .crm-desk-metric small{color:var(--muted)}
 .crm-desk-metric.urgent strong{color:var(--neg)}
-.crm-desk-columns{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}
-.crm-desk-section{padding:16px 18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;min-width:0}
-.crm-desk-section h2{margin:0 0 12px;font-size:19px;letter-spacing:-.015em}
-.crm-desk-section .tlist{margin-bottom:10px}
+.crm-desk-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.crm-desk-section{background:var(--surface);border:1px solid var(--line);border-radius:14px;min-width:0}
+.crm-desk-section:last-child{grid-column:1/-1}
+.crm-desk-section summary{display:flex;align-items:center;gap:12px;min-height:58px;padding:12px 16px;list-style:none;cursor:pointer;font-size:15px;font-weight:650}
+.crm-desk-section summary::-webkit-details-marker{display:none}
+.crm-desk-section summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 3px 4px 0}
+.crm-desk-section[open] summary::after{transform:rotate(225deg);margin-bottom:0}
+.crm-desk-section summary:hover{background:var(--sunk);border-radius:13px}
+.crm-desk-section summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:13px}
+.crm-desk-count{margin-left:auto;padding:2px 8px;min-width:28px;text-align:center;border-radius:999px;background:var(--sunk);font-variant-numeric:tabular-nums}
+.crm-desk-section-body{max-height:min(340px,50vh);overflow:auto;border-top:1px solid var(--line);padding:12px 16px}
+.crm-desk-section-body p{margin:0}
+.crm-desk-section-body .tlist{margin-bottom:8px}
 .crm-desk-object-status{display:grid;gap:8px;margin-bottom:14px}
 .crm-desk-object-status>div{display:grid;grid-template-columns:minmax(100px,1fr) minmax(55px,1fr) 28px;gap:8px;align-items:center;font-size:13px}
 .crm-desk-object-status progress{width:100%;height:7px;accent-color:var(--oc);background:var(--sunk);border:0;border-radius:20px;overflow:hidden}
@@ -868,6 +900,10 @@ function render(){
   if(objectPage)return;
   if(!D){$('#app').innerHTML='<div class="card empty" style="margin-top:18px">Загружаю…</div>';return}
   const keep=document.activeElement&&document.activeElement.id,pos=keep&&document.activeElement.selectionStart;
+  document.querySelectorAll('#app [data-desk-section]').forEach(section=>{
+    if(section.open)openDeskSections.add(section.dataset.deskSection);
+    else openDeskSections.delete(section.dataset.deskSection);
+  });
   $('#app').innerHTML=({today:vToday,leads:vLeads,tasks:vTasks,clients:vClients,objects:vObjects,deals:vDeals,calls:vCalls,admin:vAdmin,kb:vKb}[V.tab])();
   if(keep){const el=document.getElementById(keep);if(el&&el.tagName==='INPUT'){el.focus();try{el.setSelectionRange(pos,pos)}catch(_){}}}
   discMount();
@@ -891,19 +927,44 @@ function objReminders(){
 function objRemindHtml(list){if(!list.length)return '';
   return `<div class="grp">Собственники ждут новостей</div><div class="box tlist">${list.map(x=>`<div class="trow"><div class="tt" data-open-object="${esc(x.o.id)}"><b>${x.k==='owner_report'?'Отчёт собственнику':'Связаться с собственником'}</b><div class="m">${esc(objName(x.o))} · ${esc(uName(x.o.responsibleId)||'без ответственного')}</div></div>
     <div class="due late">${x.last?x.d+' дн. назад':'ещё не было'}</div>${x.tk?'<span class="muted" style="font-size:12px">задача есть</span>':can()?`<button type="button" data-obj-remind="${esc(x.o.id)}" data-what="${x.k}">Задача</button>`:''}</div>`).join('')}</div>`}
-const DESK_ENCOURAGEMENTS=[
-  'Большие дела начинаются с малого',
-  'У каждого хорошего дня есть первый шаг',
-  'Держим курс и поддерживаем друг друга',
-  'Даже небольшой шаг приближает к цели',
-  'У нас есть команда, на которую можно опереться',
-  'Внимание к деталям меняет результат',
-  'Делай то, что можешь, и двигайся дальше',
-  'Каждый честный разговор укрепляет доверие',
-  'Шаг за шагом получается больше',
-  'Спокойно, по порядку. Всё получится'
+const DESK_MESSAGES=[
+  { text:'Большие дела начинаются с малого' },
+  { text:'Спокойно, по порядку. Всё получится' },
+  { text:'Внимание к деталям меняет результат' },
+  { kind:'Шуточный прогноз', personal:true, text:'сегодня хотя бы один лифт будет ждать именно вас.' },
+  { kind:'Шуточный прогноз', personal:true, text:'сегодня звёзды обещают показ с первого звонка и кофе с первого глотка.' },
+  { kind:'Шуточный прогноз', personal:true, text:'есть шанс, что «пять минут от метро» сегодня действительно окажутся пятью минутами.' },
+  { kind:'Шуточный прогноз', personal:true, text:'сегодня у хороших новостей будет ключ от домофона.' },
+  { kind:'Шуточный прогноз', personal:true, text:'сегодня переговоры будут светлыми, как квартира с окнами на юг.' },
+  { kind:'Цитата', text:'Москва… как много в этом звуке для сердца русского слилось!', author:'Александр Пушкин', source:'https://imwerden.de/pdf/pushkin_polnoe_sobranie_v_shesti_tomakh_tom3_academia_1936__ocr.pdf#page=147' },
+  { kind:'Цитата', text:'Служить бы рад, прислуживаться тошно.', author:'Александр Грибоедов', source:'https://gramota.ru/poisk?dicts%5B0%5D=48&mode=slovari&query=обслужить&simple=0' },
+  { kind:'Факт о Москве', text:'В день открытия московского метро, 15 мая 1935 года, пассажиров приняли 13 станций.', source:'https://transport.mos.ru/mostrans/for_journs/press_releases/103093' },
+  { kind:'Факт о Москве', text:'На первой схеме московского метро линия разветвлялась у «Охотного Ряда».', source:'https://transport.mos.ru/mostrans/all_news/105548' },
+  { kind:'Факт о недвижимости', text:'Дом архитектора Константина Мельникова в переулках Арбата состоит из двух цилиндров.', source:'https://www.mos.ru/upload/documents/files/7875/AktGIKEdommelnikova%281%29.pdf#page=12' },
+  { kind:'Факт о недвижимости', text:'Дом Наркомфина строили для сотрудников Народного комиссариата финансов СССР.', source:'https://www.mos.ru/upload/documents/files/5868/toponimika_site.pdf#page=80' },
+  { kind:'Факт о недвижимости', text:'Высотный жилой дом на Котельнической набережной строили с 1948 по 1952 год.', source:'https://www.mos.ru/upload/documents/files/9866/AktGIKEMeriGoncharnaya20_secp.pdf#page=8' }
 ];
-const deskEncouragement=DESK_ENCOURAGEMENTS[Math.floor(Math.random()*DESK_ENCOURAGEMENTS.length)];
+const deskMessage=DESK_MESSAGES[Math.floor(Math.random()*DESK_MESSAGES.length)];
+function deskMessageHtml(name){
+  const firstName=String(name||'').trim().split(/\s+/)[0];
+  const text=deskMessage.author?`«${deskMessage.text}»`:deskMessage.personal
+    ? firstName?`${firstName}, ${deskMessage.text}`:deskMessage.text[0].toLocaleUpperCase('ru')+deskMessage.text.slice(1)
+    : deskMessage.text;
+  const credit=deskMessage.author||'Источник';
+  return `<div class="crm-desk-message">
+    ${deskMessage.kind?`<span class="crm-desk-message-kind">${esc(deskMessage.kind)}</span>`:''}
+    <h1>${esc(text)}</h1>
+    ${deskMessage.source?`<a href="${esc(deskMessage.source)}" target="_blank" rel="noopener noreferrer">${esc(credit)}</a>`:''}
+  </div>`;
+}
+const openDeskSections=new Set();
+function deskSection(key,label,count,content,empty){
+  return `<details class="crm-desk-section" data-desk-section="${key}" ${openDeskSections.has(key)?'open':''}>
+    <summary><span>${label}</span><b class="crm-desk-count">${NF.format(count)}</b></summary>
+    <div class="crm-desk-section-body">${count?content:`<p class="muted">${empty}</p>`}</div>
+  </details>`;
+}
+
 function vToday(){
   const td=today(),mine=isMine;
   const late=openTasks(t=>mine(t)&&t.due&&t.due<td),now=openTasks(t=>mine(t)&&t.due===td),soon=openTasks(t=>mine(t)&&t.due>td&&t.due<=addDays(td,7));
@@ -913,25 +974,30 @@ function vToday(){
   const objectCounts=Object.entries(D.dict.obj.status).map(([key,label])=>[key,label,D.objects.filter(o=>o.status===key).length]);
   const maxObjects=Math.max(1,...objectCounts.map(([, ,count])=>count));
   const metric=(tab,label,count,hint,urgent=false)=>`<a class="crm-desk-metric ${urgent?'urgent':''}" href="#${tab}" data-go="${tab}"><span>${label}</span><strong>${NF.format(count)}</strong><small>${hint}</small></a>`;
-  let h=`<div class="crm-desk">
-    <header class="crm-desk-hero"><h1>${esc(deskEncouragement)}</h1><time datetime="${td}">${esc(dayLabel)}</time></header>
+  const reminders=clientReminders();
+  const ownerReminders=objReminders();
+  const taskList=tasks=>`<div class="box tlist">${tasks.map(taskRow).join('')}</div>`;
+  const leadList=(leads,detail)=>`<div class="box tlist">${leads.map(l=>`<div class="trow"><div class="tt" data-open-lead="${esc(l.id)}"><b>${esc(l.title)}</b><div class="m">${esc(detail(l))}</div></div></div>`).join('')}</div>`;
+  return `<div class="crm-desk">
+    <header class="crm-desk-hero">${deskMessageHtml(ME?.name)}<time datetime="${td}">${esc(dayLabel)}</time></header>
     <div class="crm-desk-grid">
       ${metric('tasks','Мои задачи на сегодня',now.length,`На ближайшие 7 дней: ${soon.length}`)}
       ${metric('tasks','Мои просроченные задачи',late.length,'Открытые задачи',late.length>0)}
       ${metric('leads','Заявки в работе',open.length,`Новых: ${fresh.length}`)}
       ${metric('objects','Активные объекты',objectCounts.find(([key])=>key==='active')?.[2]||0,`Всего в каталоге: ${D.objects.length}`)}
     </div>
-    <div class="crm-desk-columns"><section class="crm-desk-section"><h2>Мои задачи</h2>`;
-  if(!late.length&&!now.length&&!soon.length)h+=`<div class="card empty">На ближайшую неделю задач нет.</div>`;
-  if(late.length)h+=`<div class="grp neg" style="margin-top:6px">Просрочено</div><div class="box tlist">${late.map(taskRow).join('')}</div>`;
-  if(now.length)h+=`<div class="grp">Сегодня</div><div class="box tlist">${now.map(taskRow).join('')}</div>`;
-  if(soon.length)h+=`<div class="grp">Ближайшие 7 дней</div><div class="box tlist">${soon.map(taskRow).join('')}</div>`;
-  const cr=clientReminders(6),orm=objReminders();
-  if(cr.bd.length||cr.quiet.length||orm.length)h+=`<div class="grp" style="margin-top:18px">Напоминания</div>${objRemindHtml(orm.slice(0,8))}${remindHtml(cr,true)}`;
-  h+=`</section><section class="crm-desk-section"><h2>Объекты по статусам</h2><div class="crm-desk-object-status">${objectCounts.map(([key,label,count])=>`<div><span>${esc(label)}</span><progress class="os-${esc(key)}" aria-label="${esc(label)}" max="${maxObjects}" value="${count}"></progress><b>${count}</b></div>`).join('')}</div>
-    <h2>Новые заявки</h2>${fresh.length?`<div class="box tlist">${fresh.map(l=>`<div class="trow"><div class="tt" data-open-lead="${esc(l.id)}"><b>${esc(l.title)}</b><div class="m">${esc([l.source,uName(l.ownerId),dFmt(new Date(l.createdAt).toISOString().slice(0,10))].filter(Boolean).join(' · '))}</div></div></div>`).join('')}</div>`:'<div class="card empty">Новых заявок нет.</div>'}
-    ${noStep.length?`<div class="grp">Нет следующего шага</div><div class="box tlist">${noStep.slice(0,12).map(l=>`<div class="trow"><div class="tt" data-open-lead="${esc(l.id)}"><b>${esc(l.title)}</b><div class="m">${esc(D.dict.stages[l.stage])} · ${esc(uName(l.ownerId)||'без ответственного')}</div></div></div>`).join('')}</div>`:''}</section></div></div>`;
-  return h}
+    <div class="crm-desk-columns">
+      ${deskSection('now','Мои задачи на сегодня',now.length,taskList(now),'На сегодня задач нет.')}
+      ${deskSection('late','Просроченные задачи',late.length,taskList(late),'Просроченных задач нет.')}
+      ${deskSection('soon','Задачи на ближайшие 7 дней',soon.length,taskList(soon),'На ближайшие дни задач нет.')}
+      ${deskSection('reminders','Напоминания',ownerReminders.length+reminders.bd.length+reminders.quiet.length,
+        objRemindHtml(ownerReminders)+remindHtml(reminders,true),'Напоминаний пока нет.')}
+      ${deskSection('new-leads','Новые заявки',fresh.length,leadList(fresh,l=>[l.source,uName(l.ownerId),dFmt(new Date(l.createdAt).toISOString().slice(0,10))].filter(Boolean).join(' · ')),'Новых заявок нет.')}
+      ${deskSection('no-step','Заявки без следующего шага',noStep.length,leadList(noStep,l=>[D.dict.stages[l.stage],uName(l.ownerId)||'без ответственного'].join(' · ')),'У всех заявок в работе есть задача.')}
+      ${deskSection('object-status','Объекты по статусам',D.objects.length,`<div class="crm-desk-object-status">${objectCounts.map(([key,label,count])=>`<div><span>${esc(label)}</span><progress class="os-${esc(key)}" aria-label="${esc(label)}" max="${maxObjects}" value="${count}"></progress><b>${count}</b></div>`).join('')}</div>`,'Объектов пока нет.')}
+    </div>
+  </div>`;
+}
 
 /* ---------- Заявки ---------- */
 function vLeads(){
@@ -1222,8 +1288,9 @@ function openDlg(ctx){
   if(ctx.feed)loadFeed();
   discMount();
 }
+const cardDiscussion=(entity,id)=>`<section class="card disc-card"><h3>Обсуждение</h3><div id="disc-wrap" data-ent="${entity}" data-id="${esc(id)}"></div></section>`;
 // Обсуждение внутри карточки: контейнер <div id="disc-wrap" data-ent data-id>.
-function discMount(){const w=document.getElementById('disc-wrap');if(!w)return;const ent=w.dataset.ent,id=w.dataset.id;if(!ent||!id||w.dataset.mounted==='1')return;w.dataset.mounted='1';discAttachHost(w,ent,id)}
+function discMount(){const w=document.getElementById('disc-wrap');if(!w||w.closest('.pane[hidden]'))return;const ent=w.dataset.ent,id=w.dataset.id;if(!ent||!id||w.dataset.mounted==='1')return;w.dataset.mounted='1';discAttachHost(w,ent,id)}
 dlg.addEventListener('close',()=>{
   if(dlg.open||(objectPage&&dlgCtx===objectPage))return;
   if(objectPage){
@@ -1286,7 +1353,7 @@ function drawLead(){const x=dlgCtx.o,l=dlgCtx.orig;
     ${l&&l.dealId&&deal(l.dealId)?`<div class="links"><a data-open-deal="${esc(l.dealId)}">Сделка: ${esc(dealName(deal(l.dealId)))}</a></div>`:''}
     ${l&&!l.dealId&&can()&&l.stage!=='lost'?`<div><button type="button" data-to-deal>Заключили договор → создать сделку</button></div>`:''}
     ${l&&l.clientId?`<div class="links"><a data-open-client="${esc(l.clientId)}">Карточка клиента: ${esc(clName(l.clientId))}</a></div>`:''}`;
-  form.innerHTML=`<h2>${l?esc(l.title):'Новая заявка'}</h2>${l?`<div class="dlg2"><div style="display:flex;flex-direction:column;gap:12px">${fields}</div>${sidePanel({leadId:l.id})}</div>`:fields}${acts(!!l)}`}
+  form.innerHTML=`<h2>${l?esc(l.title):'Новая заявка'}</h2>${l?`<div class="dlg2"><div style="display:flex;flex-direction:column;gap:12px">${fields}</div>${sidePanel({leadId:l.id})}</div>${cardDiscussion('lead',l.id)}`:fields}${acts(!!l)}`}
 
 /* клиент */
 function openClient(c){
@@ -1306,7 +1373,7 @@ function drawClient(){const x=dlgCtx.o,c=dlgCtx.orig;
       ${ds.map(d=>`<a data-open-deal="${esc(d.id)}">Сделка: ${esc(dealName(d))} — ${esc(DEAL_ST[d.status]||'')}</a>`).join('')}
       ${os.map(o=>`<a data-open-object="${esc(o.id)}">Объект: ${esc(objName(o))}</a>`).join('')}
       ${can()?`<a data-new-lead-for="${esc(c.id)}">+ Новая заявка для этого клиента</a>`:''}</div>`:''}`;
-  form.innerHTML=`<h2>${c?esc(c.name):'Новый клиент'}</h2>${c?`<div class="dlg2"><div style="display:flex;flex-direction:column;gap:12px">${fields}</div>${sidePanel({clientId:c.id})}</div>`:fields}${acts(!!c)}`}
+  form.innerHTML=`<h2>${c?esc(c.name):'Новый клиент'}</h2>${c?`<div class="dlg2"><div style="display:flex;flex-direction:column;gap:12px">${fields}</div>${sidePanel({clientId:c.id})}</div>${cardDiscussion('client',c.id)}`:fields}${acts(!!c)}`}
 
 /* объект */
 const OBJECT_EDIT_STEPS=[['location','Расположение'],['parameters','Параметры'],['features','Особенности'],['description','Описание'],['price','Цена и условия']];
@@ -1714,7 +1781,7 @@ ${o&&D.deals.some(d=>d.objectId===o.id)?`<h3 style="margin-top:14px">Сделк�
       <label class="f" style="margin-top:14px"><span>Папка с исходниками на Яндекс Диске (RAW-фото, видео)</span><input name="diskLink" type="url" value="${esc(x.diskLink||'')}" placeholder="https://disk.yandex.ru/…"></label>
       ${x.diskLink?`<div class="links"><a href="${esc(x.diskLink)}" target="_blank" rel="noopener">Открыть папку ↗</a></div>`:''}`)}
     ${P('adlinks',(apartmentSale?objectHandoffPane(c):'')+adsLinksPane(x,o))}
-    ${P('hist',o?sidePanel({objectId:o.id})+`<div class="side"><div class="rec-box"><h3>Рекомендации по продвижению</h3>
+    ${P('hist',o?sidePanel({objectId:o.id})+cardDiscussion('object',o.id)+`<div class="side"><div class="rec-box"><h3>Рекомендации по продвижению</h3>
       <p class="note" style="margin:0 0 8px">Что стоит сделать по объекту. Отметьте выполненное или превратите совет в задачу — она появится у ответственного.</p>
 
       <div class="tips">${tipsHtml}</div>${can()?`<div class="r2" style="margin-top:6px"><input id="tip-new" placeholder="Свой совет: например, «сделать 3D-тур»"><button type="button" data-tip-add>+ Добавить</button></div>`:''}
@@ -3078,8 +3145,19 @@ async function loadDisc() {
   const host = document.getElementById('disc-list');
   if (!host || !DISC.ent) return;
   try {
-    DISC.data = await api('listComments', DISC.ent, DISC.id);
+    const data=await api('listComments', DISC.ent, DISC.id);
+    if(document.getElementById('disc-list')!==host)return;
+    DISC.data=data;
     renderDisc();
+    if(notificationComment?.entity===data.entity&&notificationComment.entityId===String(data.entityId)){
+      const target=[...host.querySelectorAll('[data-comment-id]')].find(row=>row.dataset.commentId===notificationComment.id);
+      notificationComment=null;
+      if(target){
+        target.classList.add('disc-target');
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'nearest'});
+      }
+    }
   } catch (e) { host.innerHTML = '<p class="neg" style="font-size:12px">' + esc(e.message) + '</p>'; }
 }
 function discText(t, people) {
@@ -3099,7 +3177,7 @@ function renderDisc() {
   host.innerHTML = d.items.length ? d.items.map(c => {
     const mine = ME && (c.userId === ME.id || owner());
     const f = (c.files || []).map(x => `<a class="disc-file" href="/cfiles/${esc(x.id)}" target="_blank" rel="noopener">📎<span>${esc(x.name)}</span></a>`).join('');
-    return `<div class="disc-item"><div class="disc-av">${esc((c.userName || '?').slice(0, 2).toUpperCase())}</div>`
+    return `<div class="disc-item" data-comment-id="${esc(c.id)}" tabindex="-1"><div class="disc-av">${esc((c.userName || '?').slice(0, 2).toUpperCase())}</div>`
       + `<div class="disc-b"><div class="disc-h"><b>${esc(c.userName || 'Сотрудник')}</b><time>${dtFmt(c.at)}</time>`
       + (mine ? `<a href="#" class="del" data-disc-del="${esc(c.id)}" title="Удалить">✕</a>` : '') + `</div>`
       + `<div class="disc-tx">${discText(c.text, d.people)}</div>${f ? '<div class="disc-files">' + f + '</div>' : ''}</div></div>`;
@@ -3276,16 +3354,70 @@ async function bellLoad() {
     return r;
   } catch (_) { return null; }
 }
+const NOTIFICATION_TABS={task:'tasks',deal:'deals',kb:'kb',object:'objects',client:'clients',lead:'leads',call:'calls'};
+let notificationComment=null;
+async function goToNotification(item,ctx){
+  const {entity,commentId}=item;
+  const id=String(item.entityId||'');
+  const tab=NOTIFICATION_TABS[entity];
+  if(!id||!tab)return;
+  let open;
+  if(entity==='object'){
+    const record=obj(id);
+    if(record)open=()=>openObject(record,commentId?'hist':'main');
+  }else if(entity==='kb'){
+    const data=KB.d||await api('kbLoad');
+    KB.d=data;
+    const record=data.items.find(entry=>String(entry.id)===id);
+    if(record?.kind==='article')open=()=>{V.kb.sec='article';V.kb.art=id;render()};
+    else if(record)open=()=>openNotificationDiscussion(item);
+  }else if(entity==='call'){
+    const record=(CALLS.list||[]).find(call=>String(call.id)===id)||await api('getCall',id);
+    if(record)open=()=>{
+      CALLS.list=[record,...(CALLS.list||[]).filter(call=>String(call.id)!==id)];
+      openCall(record.id);
+    };
+  }else{
+    const routes={task:[key=>byId(D.tasks,key),openTask],deal:[deal,openDeal],client:[cl,openClient],lead:[lead,openLead]};
+    const [find,show]=routes[entity];
+    const record=find(id);
+    if(record)open=()=>show(record);
+  }
+  if(dlgCtx!==ctx)return;
+  if(!open)return toast('Карточка больше недоступна.');
+  if(!goToTab(tab))return;
+  notificationComment=commentId?{entity,entityId:id,id:String(commentId)}:null;
+  if(dlg.open)dlg.close();
+  open();
+}
+function openNotificationDiscussion(item){
+  openDlg({kind:'kbdisc',o:{},wide:true,draw:()=>{
+    form.innerHTML=`<h2>${esc(item.title||'Материал справочника')}</h2>${cardDiscussion('kb',item.entityId)}<div class="acts"><div></div><button type="button" data-close>Закрыть</button></div>`;
+  }});
+}
+form.addEventListener('click',async e=>{
+  const button=e.target.closest('[data-notification-go]');
+  const ctx=dlgCtx;
+  if(!button||ctx?.kind!=='notif')return;
+  const item=ctx.items.find(row=>String(row.id)===button.dataset.notificationGo);
+  if(!item||button.disabled)return;
+  button.disabled=true;
+  try{await goToNotification(item,ctx)}
+  catch(error){toast(error.message)}
+  finally{button.disabled=false}
+});
 async function bellOpen() {
   const r = await bellLoad();
   if (!r) return;
   openDlg({
-    kind: 'notif', o: {}, wide: true,
+    kind: 'notif', o: {}, items:r.items||[], wide: true,
     draw: () => {
       const items = r.items || [];
       form.innerHTML = `<h2>Уведомления</h2>${items.length ? '<div class="disc-list">' + items.map(x => {
         const who = x.by || 'Сотрудник';
-        return `<div class="disc-item"><div class="disc-av">${esc(who.slice(0, 2).toUpperCase())}</div><div class="disc-b"><div class="disc-h"><b>${esc(who)}</b><time>${dtFmt(x.at)}</time></div><div class="disc-tx">упомянул вас${x.title ? ' в «' + esc(x.title) + '»' : ''}: ${esc(x.text || '')}</div></div></div>`;
+        const message=x.kind==='mention'?`упомянул вас${x.title?' в «'+esc(x.title)+'»':''}: ${esc(x.text||'')}`:esc(x.text||x.title||'');
+        const action=x.entityId&&Object.hasOwn(NOTIFICATION_TABS,x.entity)?`<div class="notification-actions"><button type="button" class="primary" data-notification-go="${esc(x.id)}">Перейти</button></div>`:'';
+        return `<div class="disc-item"><div class="disc-av">${esc(who.slice(0, 2).toUpperCase())}</div><div class="disc-b"><div class="disc-h"><b>${esc(who)}</b><time>${dtFmt(x.at)}</time></div><div class="disc-tx">${message}</div>${action}</div></div>`;
       }).join('') + '</div>' : '<p class="muted">Уведомлений пока нет.</p>'}<div class="acts"><div></div><div><button type="button" data-close>Закрыть</button></div></div>`;
     }
   });

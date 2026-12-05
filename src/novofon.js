@@ -157,10 +157,16 @@ def('saveNovofonSettings', 'owner', (db, u, x) => {
 // проверка и немедленная загрузка (вызывается из интерфейса; ждёт ответ Novofon)
 def('novofonSyncNow', 'owner', (db) => sync(db, true).then(r => Object.assign({ settings: pub(S(db)) }, r)));
 
+const callForCrm = r => Object.assign(P(r.data) || {}, { status: r.status, clientId: r.client_id || '' });
+def('getCall', null, (db, u, id) => {
+  const row = db.prepare('SELECT data, status, client_id FROM calls WHERE id=?').get(str(id, 64));
+  return row ? callForCrm(row) : null;
+});
+
 def('listCalls', null, (db, u, days) => {
   const since = Date.now() - Math.min(60, Math.max(1, +days || 7)) * 86400e3;
   return db.prepare("SELECT data, status, client_id FROM calls WHERE at>? OR status='new' ORDER BY at DESC LIMIT 1000").all(since)
-    .map(r => Object.assign(P(r.data) || {}, { status: r.status, clientId: r.client_id || '' }));
+    .map(callForCrm);
 });
 
 // разбор нового номера: привязать к клиенту / создать заявку / не клиент
