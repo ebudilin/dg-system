@@ -893,7 +893,7 @@ function objectTile(o, OD, agentPhones){
 }
 function vObjects(){
   const f=V.of,q=f.q.trim().toLowerCase(),OD=D.dict.obj;
-  const inWork=s=>['draft','active','paused','deposit'].includes(s);
+  const inWork=s=>['draft','active','deposit'].includes(s);
   const kinds=Object.keys(OD.kinds);
   const knownTypes=new Set(OBJECT_SECTIONS.flatMap(section=>section.kinds));
   const sections=OBJECT_SECTIONS.map(section=>section.id==='unclassified'
@@ -904,7 +904,7 @@ function vObjects(){
   const list=D.objects.filter(o=>visibleKinds.includes(objectKind(o))&&(!f.kind||objectKind(o)===f.kind)&&(!f.offer||objectOffer(o)===f.offer)&&(f.status==='all'||(f.status==='work'?inWork(o.status):o.status===f.status))
     &&(!f.resp||String(o.responsibleId||'')===f.resp)&&(!q||(o.title+' '+o.address+' '+o.metro+' '+o.developer+' '+o.cadastral+' '+o.id+' '+(o.owners||[]).map(clName).join(' ')).toLowerCase().includes(q)));
   let h=`<div class="toolbar"><label class="f grow"><span>Поиск</span><input id="of-q" value="${esc(f.q)}" placeholder="Название, адрес, метро, собственник, кадастровый №, ID"></label>
-    <label class="f"><span>Статус</span><select id="of-status">${opt([['work','В работе (без срывов и реализованных)'],['all','Все'],...Object.entries(OD.status)],f.status)}</select></label>
+    <label class="f"><span>Статус</span><select id="of-status">${opt([['work','В работе (черновики, активные, бронь)'],['all','Все'],...Object.entries(OD.status)],f.status)}</select></label>
     <label class="f"><span>Ответственный</span><select id="of-resp">${opt([['','Все'],...D.users.filter(u=>u.active).map(u=>[u.id,u.name])],f.resp)}</select></label>
     <label class="f"><span>Раздел</span><select id="of-section">${opt([['','Все разделы'],...sections.map(section=>[section.id,section.label])],f.section)}</select></label>
     <label class="f"><span>Тип объекта</span><select id="of-kind">${opt([['','Все типы'],...visibleKinds.map(kind=>[kind,OD.kinds[kind]])],f.kind)}</select></label>
