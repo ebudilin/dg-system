@@ -559,6 +559,9 @@ button.object-tile:hover{border-color:var(--accent);box-shadow:var(--sh)}
 .object-tile:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .object-cover{position:relative;display:grid;place-items:center;aspect-ratio:16/10;background:var(--sunk);color:var(--muted)}
 .object-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.object-offer-badge{display:inline-flex;align-items:center;width:max-content;padding:3px 8px;border-radius:var(--r-sm);background:var(--accent-soft);color:var(--ink);font-size:12px;font-weight:700;line-height:1.35}
+.object-offer-badge.sale{background:var(--pos-soft)}
+.object-cover>.object-offer-badge{position:absolute;top:10px;left:10px;border:1px solid var(--surface);box-shadow:var(--sh-sm)}
 .object-tile-body{display:grid;align-content:start;gap:5px;padding:14px 16px;flex:1;overflow-wrap:anywhere}
 .object-tile-price{font-size:clamp(20px,2.5vw,25px);line-height:1.2;font-variant-numeric:tabular-nums}
 .object-tile-price small{font-size:.65em;font-weight:600;color:var(--muted)}
@@ -837,7 +840,11 @@ const OBJECT_SECTIONS=[
   {id:'commercial',label:'Коммерческая недвижимость',kinds:['office','gab','retail','warehouse']},
   {id:'unclassified',label:'Без раздела',kinds:[]}
 ];
-const OBJECT_OFFERS=[['sale','Продажа'],['rent','Аренда']];
+const OBJECT_OFFERS={sale:'Продажа',rent:'Аренда'};
+function objectOfferBadge(o){
+  const offer=objectOffer(o);
+  return `<span class="object-offer-badge ${offer}">${OBJECT_OFFERS[offer]}</span>`;
+}
 
 function objectIdentity(o){
   return [o.rooms==='studio'?'Студия':o.rooms?o.rooms+' комн.':'',o.floor!==''&&o.floor!=null?'Этаж '+o.floor:'',o.cadastral?'Кад. № '+o.cadastral:'','ID '+o.id]
@@ -856,7 +863,7 @@ function objectTile(o, OD, agentPhones){
   const agent=uName(o.responsibleId);
   const phone=agentPhones.get(String(o.responsibleId));
   return `<button type="button" class="object-tile" data-open-object="${esc(o.id)}">
-    <span class="object-cover" aria-hidden="true"><span>Нет фото</span>${image}</span>
+    <span class="object-cover"><span aria-hidden="true">Нет фото</span>${image}${objectOfferBadge(o)}</span>
     <span class="object-tile-body">
       <strong class="object-tile-price">${price||'Цена не указана'}${price&&objectOffer(o)==='rent'?' <small>/ мес.</small>':''}</strong>
       <span class="object-tile-specs">${esc(specs)}</span>
@@ -889,7 +896,7 @@ function vObjects(){
     <label class="f"><span>Ответственный</span><select id="of-resp">${opt([['','Все'],...D.users.filter(u=>u.active).map(u=>[u.id,u.name])],f.resp)}</select></label>
     <label class="f"><span>Раздел</span><select id="of-section">${opt([['','Все разделы'],...sections.map(section=>[section.id,section.label])],f.section)}</select></label>
     <label class="f"><span>Тип объекта</span><select id="of-kind">${opt([['','Все типы'],...visibleKinds.map(kind=>[kind,OD.kinds[kind]])],f.kind)}</select></label>
-    <label class="f"><span>Операция</span><select id="of-offer">${opt([['','Все'],...OBJECT_OFFERS],f.offer)}</select></label></div>`;
+    <label class="f"><span>Операция</span><select id="of-offer">${opt([['','Все'],...Object.entries(OBJECT_OFFERS)],f.offer)}</select></label></div>`;
   const cnt={};D.objects.forEach(o=>cnt[o.status]=(cnt[o.status]||0)+1);
   h+=`<div class="object-catalog-controls"><div class="stbar">${Object.entries(OD.status).map(([k,l])=>`<button class="ost os-${k}" data-ost="${k}" aria-pressed="${f.status===k}">${esc(l)} <b>${cnt[k]||0}</b></button>`).join('')}</div>
     <div class="seg" role="group" aria-label="Вид каталога">${[['tiles','Плитка'],['table','Таблица']].map(([key,label])=>
@@ -916,7 +923,7 @@ function vObjects(){
       .map(([k,label]) => ads[k]
         ? `<a class="ad-mini" href="${esc(ads[k])}" target="_blank" rel="noopener" data-ad-link title="Объявление на ${label}">${label}</a>`
         : `<span class="ad-mini off" title="Не размещено на ${label}">${label}</span>`).join('');
-    return `<tr class="click" data-open-object="${esc(o.id)}"><td><b>${esc(o.title||o.address)}</b><div class="muted" style="font-size:12px">${esc([o.kind?OD.kinds[o.kind]:'',o.title?o.address:'',o.metro?'м. '+o.metro:''].filter(Boolean).join(' · '))}</div><div class="object-id">${esc(objectIdentity(o))}</div><div class="ad-minis">${adLinks}</div>${cw?`<div class="neg" style="font-size:12px">${esc(cw)}</div>`:''}</td>
+    return `<tr class="click" data-open-object="${esc(o.id)}"><td>${objectOfferBadge(o)} <b>${esc(o.title||o.address)}</b><div class="muted" style="font-size:12px">${esc([o.kind?OD.kinds[o.kind]:'',o.title?o.address:'',o.metro?'м. '+o.metro:''].filter(Boolean).join(' · '))}</div><div class="object-id">${esc(objectIdentity(o))}</div><div class="ad-minis">${adLinks}</div>${cw?`<div class="neg" style="font-size:12px">${esc(cw)}</div>`:''}</td>
       <td><span class="ochip os-${o.status}">${esc(OD.status[o.status]||o.status)}</span></td><td>${esc(uName(o.responsibleId)||'—')}</td>
       <td class="r num">${(()=>{const h=o.priceHistory||[],st=h.length&&(h[0].price!=null?h[0].price:h[0].from);return st&&o.price&&+o.price<+st?`<span class="neg" title="Стартовая цена ${money(st)}">↓${Math.round((st-o.price)/st*100)}% </span>`:''})()}${money(o.price)}${ppm?`<div class="muted" style="font-size:11px">${NF.format(ppm)} ₽/м²</div>`:''}</td>
       <td class="r num">${o.area?NF.format(o.area)+' м²':''}</td>
@@ -924,7 +931,7 @@ function vObjects(){
       <td><div class="meter" title="${r.p}%: не заполнено — ${esc(r.miss.join(', ')||'всё готово')}"><i style="width:${r.p}%"></i></div><span class="muted" style="font-size:11px">${r.p}%</span></td></tr>`;
   };
   for(const section of sections){
-    const offers=OBJECT_OFFERS.map(([offer,label])=>{
+    const offers=Object.entries(OBJECT_OFFERS).map(([offer,label])=>{
       const groups=section.kinds.map(kind=>[kind,grouped.get(offer+'/'+kind)]).filter(([,items])=>items?.length);
       return {offer,label,groups,count:groups.reduce((sum,[,items])=>sum+items.length,0)};
     }).filter(offer=>offer.count);
