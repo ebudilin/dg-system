@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Яндекс Карты</title>
+<style>
+  body{margin:0;padding:10px;font:15px system-ui;color:#17233a}
+  #map{height:290px}
+  #status{margin:7px 0}
+  button{font:inherit;padding:5px 12px}
+</style>
+<div id="map" hidden></div>
+<p id="status" role="status">Загружаем Яндекс Карты…</p>
+<button id="apply" type="button" hidden>Подставить адрес</button>
+<script>
+const apiKey = __YANDEX_MAPS_KEY__;
+const status = document.getElementById('status');
+const container = document.getElementById('map');
+const apply = document.getElementById('apply');
+let currentAddress = '';
+let addressToApply = '';
+let editable = false;
+let requestNumber = 0;
+let map;
+let pin;
+
+function findCurrentAddress() {
+  if (!map || !currentAddress.trim()) return;
+  const request = ++requestNumber;
+  ymaps.geocode(currentAddress, { results: 1 }).then(result => {
+    const point = result.geoObjects.get(0)?.geometry.getCoordinates();
+    if (point && request === requestNumber) {
+      pin.geometry.setCoordinates(point);
+      pin.options.set('visible', true);
+      map.setCenter(point, 16);
+    }
+  }, () => {});
+}
+
+window.addEventListener('message', event => {
+  if (event.source !== parent || typeof event.data?.objectMapStart !== 'string') return;
+  currentAddress = event.data.objectMapStart.slice(0, 500);
+  editable = event.data.editable === true;
+  if (pin) {
+    pin.options.set('draggable', editable);
+    status.textContent = editable ? 'Нажмите на карту или переместите метку.' : '';
+  }
+  findCurrentAddress();
+});
+
+if (!apiKey) {
+  status.textContent = 'Для выбора точки настройте ключ Яндекс Карт. Адрес можно ввести вручную.';
+} else {
+  const script = document.createElement('script');
+  script.src = 'https://api-maps.yandex.ru/2.1/?lang=ru_RU&apikey=' + encodeURIComponent(apiKey);
+  const timeout = setTimeout(() => { status.textContent = 'Яндекс Карты не загрузились. Проверьте подключение и ключ.'; }, 12000);
+  script.onerror = () => {
+    clearTimeout(timeout);
+    status.textContent = 'Яндекс Карты не загрузились. Проверьте подключение и ключ.';
+  };
+  script.onload = () => ymaps.ready(() => {
+    clearTimeout(timeout);
+    container.hidden = false;
+    const center = [55.751244, 37.618423];
+    map = new ymaps.Map(container, { center, zoom: 11, controls: ['zoomControl'] });
+    pin = new ymaps.Placemark(center, {}, { draggable: editable, visible: editable });
+    map.geoObjects.add(pin);
+    status.textContent = editable ? 'Нажмите на карту или переместите метку.' : '';
+    findCurrentAddress();
+    function selectPoint(point) {
+      if (!editable) return;
+      const request = ++requestNumber;
+      pin.geometry.setCoordinates(point);
+      pin.options.set('visible', true);
+      apply.hidden = true;
+      status.textContent = 'Определяем адрес…';
+      ymaps.geocode(point, { kind: 'house', results: 1 }).then(result => {
+        if (request !== requestNumber) return;
+        addressToApply = result.geoObjects.get(0)?.getAddressLine() || '';
+        status.textContent = addressToApply || 'Адрес дома не найден. Выберите другую точку.';
+        apply.hidden = !addressToApply;
+      }, () => {
+        if (request === requestNumber) status.textContent = 'Не удалось определить адрес. Попробуйте ещё раз.';
+      });
+    }
+    map.events.add('click', event => selectPoint(event.get('coords')));
+    pin.events.add('dragend', () => selectPoint(pin.geometry.getCoordinates()));
+    apply.addEventListener('click', () => parent.postMessage({ objectMapAddress: addressToApply }, '*'));
+  });
+  document.head.appendChild(script);
+}
+</script>
+</html>

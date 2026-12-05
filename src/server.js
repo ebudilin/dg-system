@@ -132,6 +132,19 @@ async function handle(req, res) {
     return send(res, 200, page('crm.html'), 'text/html; charset=utf-8');
   }
 
+  if (p === '/object-map') {
+    if (!currentUser(req)) return send(res, 401, 'Требуется вход.');
+    // The browser key is scoped to the map frame and may only contain key characters.
+    const key = String(process.env.YANDEX_MAPS_KEY || '').trim();
+    const html = page('object-map.html').toString().replace('__YANDEX_MAPS_KEY__', JSON.stringify(/^[a-z0-9_-]+$/i.test(key) ? key : ''));
+    const hosts = 'https://*.yandex.ru https://*.yandex.net https://*.yandex.com';
+    return send(res, 200, html, 'text/html; charset=utf-8', {
+      'X-Frame-Options': 'SAMEORIGIN',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Content-Security-Policy': `sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' ${hosts}; style-src 'unsafe-inline' ${hosts}; img-src data: blob: ${hosts}; connect-src ${hosts}; font-src ${hosts}; frame-ancestors 'self'; base-uri 'none'; form-action 'none'`
+    });
+  }
+
   if (p === '/pulse') {
     const u = currentUser(req);
     if (!u) return send(res, 302, '', null, { Location: '/login' });
@@ -216,6 +229,11 @@ async function handle(req, res) {
       req.on('data', c => { n += c.length; if (n > 26e6) { reject(new ApiError('Файл больше 25 МБ.', 413)); req.destroy(); } else ch.push(c); });
       req.on('end', () => resolve(Buffer.concat(ch))); req.on('error', reject); });
     return json(res, 200, { result: COMMENTS.upload(db, u, url.searchParams, body) });
+  }
+
+  if (p === '/object-photos' && req.method === 'GET') {
+    if (!currentUser(req)) return send(res, 401, 'Требуется вход.');
+    return FILES.downloadPhotos(db, res, url.searchParams.get('objectId'), SEC_HEADERS);
   }
 
   if (p === '/upload' && req.method === 'POST') {

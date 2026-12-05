@@ -107,6 +107,29 @@ function serve(db, res, id, thumb, headers) {
   return true;
 }
 
+async function downloadPhotos(db, res, objectId, headers) {
+  const photos = db.prepare("SELECT * FROM files WHERE object_id=? AND kind='photo' ORDER BY sort, created_at, id")
+    .all(str(objectId, 64));
+  if (!photos.length) throw new ApiError('У объекта пока нет фотографий.', 404);
+  const entries = photos.map((photo, index) => {
+    const path = filePath(db, photo, false);
+    const stat = fs.statSync(path, { throwIfNoEntry: false });
+    if (!stat?.isFile()) throw new ApiError('Одно из фото недоступно. Архив не сформирован.', 404);
+    const filename = photo.name.replace(/[\\/\x00-\x1f\x7f]/g, '_');
+    return { path, size: stat.size, name: Buffer.from(`${String(index + 1).padStart(3, '0')}-${filename}`) };
+  });
+  const length = entries.reduce((sum, entry) => sum + entry.size + entry.name.length * 2 + 92, 22);
+  if (entries.length >= 0xffff || length >= 0xffffffff) throw new ApiError('Фотографии не помещаются в один ZIP-архив.', 413);
+  res.writeHead(200, {
+    ...headers,
+    'Content-Type': 'application/zip',
+    'Content-Length': length,
+    'Content-Disposition': 'attachment; filename="object-photos.zip"',
+    'Cache-Control': 'private, no-store'
+  });
+  await require('node:stream/promises').pipeline(require('./photo-zip')(entries), res);
+}
+
 // открытая ссылка на фото — только для объектов, которые выгружаются на площадку
 function servePublic(db, res, key) {
   const f = db.prepare('SELECT * FROM files WHERE pub_key=?').get(str(key, 64));
@@ -138,4 +161,4 @@ function objectCovers(db) {
   return Object.fromEntries(rows.map(r => [r.object_id, { id: r.id, thumb: !!r.has_thumb }]));
 }
 
-module.exports = { KINDS, DOC_TYPES, upload, serve, servePublic, objectFiles, counts, objectCovers, dir };
+module.exports = { KINDS, DOC_TYPES, upload, serve, downloadPhotos, servePublic, objectFiles, counts, objectCovers, dir };

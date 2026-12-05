@@ -2,7 +2,55 @@
 // Карточка объекта: параметры, собственники, документы, продвижение, расходы, обращения.
 const { def, ApiError, audit, bump, tx, str, isDate, numOrBlank, J, P } = require('./api');
 
+const yesNo = { yes: 'Да', no: 'Нет', unknown: 'Неизвестно' };
+const doorWidths = { narrow: '62–69 см', medium: '70–79 см', wide: 'От 80 см', unknown: 'Неизвестно' };
+const apartmentFields = {
+  location: {
+    unitNumber: ['Номер квартиры (внутреннее поле)', 'text'],
+    metroMinutes: ['До метро пешком, мин.', 'number']
+  },
+  parameters: {
+    housing: ['Тип жилья', { flat: 'Квартира', apartment: 'Апартаменты' }],
+    videoUrl: ['Ссылка на видео', 'url'],
+    tourUrl: ['Ссылка на 3D-тур', 'url']
+  },
+  building: {
+    buildYear: ['Год постройки', 'number'],
+    building: ['Тип дома', { brick: 'Кирпичный', monolith: 'Монолитный', panel: 'Панельный', block: 'Блочный', wood: 'Деревянный', stalin: 'Сталинский', mixed: 'Монолитно-кирпичный' }]
+  },
+  features: {
+    balconies: ['Балконов', 'number'],
+    loggias: ['Лоджий', 'number'],
+    separateBaths: ['Раздельных санузлов', 'number'],
+    combinedBaths: ['Совмещённых санузлов', 'number'],
+    passengerLifts: ['Пассажирских лифтов', 'number'],
+    freightLifts: ['Грузовых лифтов', 'number'],
+    remodeled: ['Была перепланировка', yesNo],
+    furnished: ['Мебель остаётся', { ...yesNo, partial: 'Частично / по договорённости' }],
+    equipment: ['Техника и оснащение', { ac: 'Кондиционер', fridge: 'Холодильник', washer: 'Стиральная машина', dishwasher: 'Посудомоечная машина', heater: 'Водонагреватель', warmFloor: 'Тёплый пол', panoramic: 'Панорамные окна', wardrobe: 'Гардеробная' }, 'multi'],
+    buildingFeatures: ['Дом и двор', { ramp: 'Пандус', chute: 'Мусоропровод', concierge: 'Консьерж', barrier: 'Шлагбаум', carFree: 'Двор без машин', gas: 'Газ' }, 'multi']
+  },
+  accessibility: {
+    stepFreeBuilding: ['Вход в подъезд без порога', yesNo],
+    stepFreeUnit: ['Вход в квартиру без порога', yesNo],
+    wideLift: ['Лифт с проёмом от 90 см', yesNo],
+    liftPlatform: ['Подъёмная платформа', yesNo],
+    entranceWidth: ['Входная дверь', doorWidths],
+    bathroomWidth: ['Двери в ванную и санузел', doorWidths],
+    interiorWidth: ['Двери в комнаты и кухню', doorWidths]
+  },
+  description: { adTitle: ['Заголовок объявления', 'text'] },
+  price: {
+    mortgage: ['Возможна ипотека', yesNo, 'sale'],
+  },
+  legal: {
+    minorOwners: ['Есть несовершеннолетние собственники', yesNo],
+    maternityCapital: ['Использовался материнский капитал', yesNo]
+  }
+};
+
 const D = {
+  apartmentFields,
   kinds: { flat: 'Квартира', house: 'Дом / участок', office: 'Офис', gab: 'ГАБ', retail: 'Торговое помещение', warehouse: 'Склад / производство', lot: 'Лот застройщика', other: 'Другое' },
   status: { draft: 'Черновик', active: 'Активный', paused: 'Остановлен', deposit: 'Задаток / бронь', failed: 'Срыв', sold: 'Реализован' },
   sources: ['Сарафан', 'Яндекс Карты', 'Заявка на сайте', 'Реклама', 'Повторный клиент', 'Партнёр / агент'],
@@ -152,6 +200,26 @@ function cleanWork(work, previous) {
   };
 }
 
+function cleanApartmentFields(input, previous) {
+  const values = { ...previous, ...input };
+  const clean = {};
+  for (const key of ['adPhone', 'adContact', 'contactMode', 'saleDetails']) {
+    if (Object.hasOwn(previous || {}, key)) clean[key] = previous[key];
+  }
+  for (const fields of Object.values(apartmentFields)) {
+    for (const [key, [, type, mode]] of Object.entries(fields)) {
+      if (!Object.hasOwn(values, key)) continue;
+      const value = values[key];
+      if (mode?.endsWith('multi')) clean[key] = multi(value, type);
+      else if (typeof type === 'object') clean[key] = pick(value, type, '');
+      else if (type === 'number') clean[key] = value !== '' && value != null && Number.isInteger(Number(value)) && Number(value) >= 0 ? Number(value) : '';
+      else if (type === 'url') clean[key] = /^https?:\/\//i.test(value || '') ? str(value, 1000).trim() : '';
+      else clean[key] = str(value, 200).trim();
+    }
+  }
+  return clean;
+}
+
 function cleanObject(db, o, prev) {
   const p = prev || {};
   const x = {
@@ -176,8 +244,10 @@ function cleanObject(db, o, prev) {
     description: str(o.description, 5000), developer: str(o.developer, 200), link: str(o.link, 1000), diskLink: /^https?:\/\//.test(o.diskLink || '') ? str(o.diskLink, 1000) : '', note: str(o.note, 5000),
     maxChatUrl: Object.hasOwn(o, 'maxChatUrl') ? cleanMaxChatUrl(o.maxChatUrl) : (p.maxChatUrl || ''),
     work: cleanWork(o.work, p.work),
+    apartment: cleanApartmentFields(o.apartment, p.apartment),
     publicationHandoff: p.publicationHandoff || null,
     // договор с собственником
+    contractStatus: pick(o.contractStatus ?? p.contractStatus ?? (isDate(o.contractDate) ? 'signed' : ''), { signed: true, unsigned: true }, ''),
     contractDate: isDate(o.contractDate) ? o.contractDate : '', contractUntil: isDate(o.contractUntil) ? o.contractUntil : '', exclusive: !!o.exclusive,
     // продвижение и расходы
     tips: (Array.isArray(o.tips) ? o.tips : []).slice(0, 40).map(t => ({ key: str(t.key || uid('tip'), 40), title: str(t.title, 200).trim(), done: !!t.done, taskId: str(t.taskId, 64) })).filter(t => t.title),
