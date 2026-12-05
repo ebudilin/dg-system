@@ -37,7 +37,7 @@ function crmLoad(db, u) {
   return {
     version: Number(getMeta(db, 'version') || 0),
     me: Object.assign(meOf(u), { photo: require('./prefs').get(db, u.id).photo || 0 }),
-    users: db.prepare('SELECT id, name, active, prefs FROM users ORDER BY name').all().map(r => { const p = P(r.prefs || '{}') || {}; return { id: r.id, name: r.name, active: !!r.active, photo: p.photo || 0, position: (p.card && p.card.position) || '' }; }),
+    users: db.prepare('SELECT id, name, role, active, prefs FROM users ORDER BY name').all().map(r => { const p = P(r.prefs || '{}') || {}; return { id: r.id, name: r.name, active: !!r.active, crmWrite: can(r, 'crm_w'), photo: p.photo || 0, position: (p.card && p.card.position) || '' }; }),
     clients: rows('counterparties'),
     deals: rows('deals').map(d => stripDeal(d, fin)),
     leads: rows('leads', 'updated_at DESC'),
@@ -310,37 +310,42 @@ def('crmSaveClient', 'crm_w', (db, u, c) => { saveClientTx(db, u, c); return crm
 def('crmDeleteClient', 'crm_w', (db, u, id) => { deleteClientTx(db, u, id); return crmLoad(db, u); });
 
 /* ---------- задачи ---------- */
-def('saveTask', 'crm_w', (db, u, t) => {
+function saveTaskTx(db, u, t) {
   if (!t || !String(t.title || '').trim()) throw new ApiError('Напишите, что нужно сделать.');
+  const prevRow = t.id ? db.prepare('SELECT data FROM tasks WHERE id=?').get(str(t.id, 64)) : null;
+  const prev = prevRow ? P(prevRow.data) : null;
+  const x = {
+    id: str(t.id || uid('task'), 64), title: str(t.title, 500).trim(), note: str(t.note, 3000),
+    due: isDate(t.due) ? t.due : '', time: /^\d{2}:\d{2}$/.test(t.time || '') ? t.time : '',
+    assigneeId: optUser(db, t.assigneeId) || u.id,
+    coIds: [],
+    clientId: optRef(db, 'counterparties', t.clientId), leadId: optRef(db, 'leads', t.leadId),
+    dealId: optRef(db, 'deals', t.dealId), objectId: optRef(db, 'objects', t.objectId),
+    done: !!t.done, doneAt: t.done ? ((prev && prev.doneAt) || now()) : null,
+    createdBy: (prev && prev.createdBy) || u.id, createdAt: (prev && prev.createdAt) || now(), updatedAt: now()
+  };
+  if (prev && prev.tipKey) x.tipKey = prev.tipKey;
+  if (prev && prev.mxSent) x.mxSent = prev.mxSent;
+  // соисполнители: если не переданы — оставляем прежних
+  const co = Array.isArray(t.coIds) ? t.coIds : ((prev && prev.coIds) || []);
+  x.coIds = [...new Set(co.map(Number))].filter(id => id && id !== x.assigneeId && userExists(db, id)).slice(0, 10);
+  db.prepare('INSERT INTO tasks(id,due,done,assignee,updated_at,data) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET due=excluded.due, done=excluded.done, assignee=excluded.assignee, updated_at=excluded.updated_at, data=excluded.data')
+    .run(x.id, x.due || null, x.done ? 1 : 0, x.assigneeId, x.updatedAt, J(x));
+  const justDone = x.done && !(prev && prev.done);
+  if (justDone && x.objectId && (x.tipKey === 'owner_call' || x.tipKey === 'owner_report')) {
+    // регулярное напоминание по объекту выполнено — засчитываем контакт с собственником
+    const o = P((db.prepare('SELECT data FROM objects WHERE id=?').get(x.objectId) || {}).data || 'null');
+    const owners = (o && o.owners) || [];
+    addActivity(db, u, { type: x.tipKey === 'owner_report' ? 'report' : 'call', text: (x.tipKey === 'owner_report' ? 'Отчёт собственнику отправлен' : 'Связались с собственником') + ' (задача выполнена)' + (x.note ? ': ' + x.note : ''), objectId: x.objectId, clientId: owners[0] || '' });
+  } else if (justDone && (x.clientId || x.leadId || x.dealId || x.objectId))
+    addActivity(db, u, { type: 'event', text: `Выполнена задача: ${x.title}`, clientId: x.clientId, leadId: x.leadId, dealId: x.dealId, objectId: x.objectId });
+  audit(db, u, prev ? 'изменение' : 'создание', 'задача', x.id, prev, x);
+  return x;
+}
+
+def('saveTask', 'crm_w', (db, u, t) => {
   tx(db, () => {
-    const prevRow = t.id ? db.prepare('SELECT data FROM tasks WHERE id=?').get(str(t.id, 64)) : null;
-    const prev = prevRow ? P(prevRow.data) : null;
-    const x = {
-      id: str(t.id || uid('task'), 64), title: str(t.title, 500).trim(), note: str(t.note, 3000),
-      due: isDate(t.due) ? t.due : '', time: /^\d{2}:\d{2}$/.test(t.time || '') ? t.time : '',
-      assigneeId: optUser(db, t.assigneeId) || u.id,
-      coIds: [],
-      clientId: optRef(db, 'counterparties', t.clientId), leadId: optRef(db, 'leads', t.leadId),
-      dealId: optRef(db, 'deals', t.dealId), objectId: optRef(db, 'objects', t.objectId),
-      done: !!t.done, doneAt: t.done ? ((prev && prev.doneAt) || now()) : null,
-      createdBy: (prev && prev.createdBy) || u.id, createdAt: (prev && prev.createdAt) || now(), updatedAt: now()
-    };
-    if (prev && prev.tipKey) x.tipKey = prev.tipKey;
-    if (prev && prev.mxSent) x.mxSent = prev.mxSent;
-    // соисполнители: если не переданы — оставляем прежних
-    const co = Array.isArray(t.coIds) ? t.coIds : ((prev && prev.coIds) || []);
-    x.coIds = [...new Set(co.map(Number))].filter(id => id && id !== x.assigneeId && userExists(db, id)).slice(0, 10);
-    db.prepare('INSERT INTO tasks(id,due,done,assignee,updated_at,data) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET due=excluded.due, done=excluded.done, assignee=excluded.assignee, updated_at=excluded.updated_at, data=excluded.data')
-      .run(x.id, x.due || null, x.done ? 1 : 0, x.assigneeId, x.updatedAt, J(x));
-    const justDone = x.done && !(prev && prev.done);
-    if (justDone && x.objectId && (x.tipKey === 'owner_call' || x.tipKey === 'owner_report')) {
-      // регулярное напоминание по объекту выполнено — засчитываем контакт с собственником
-      const o = P((db.prepare('SELECT data FROM objects WHERE id=?').get(x.objectId) || {}).data || 'null');
-      const owners = (o && o.owners) || [];
-      addActivity(db, u, { type: x.tipKey === 'owner_report' ? 'report' : 'call', text: (x.tipKey === 'owner_report' ? 'Отчёт собственнику отправлен' : 'Связались с собственником') + ' (задача выполнена)' + (x.note ? ': ' + x.note : ''), objectId: x.objectId, clientId: owners[0] || '' });
-    } else if (justDone && (x.clientId || x.leadId || x.dealId || x.objectId))
-      addActivity(db, u, { type: 'event', text: `Выполнена задача: ${x.title}`, clientId: x.clientId, leadId: x.leadId, dealId: x.dealId, objectId: x.objectId });
-    audit(db, u, prev ? 'изменение' : 'создание', 'задача', x.id, prev, x);
+    saveTaskTx(db, u, t);
     bump(db);
   });
   return crmLoad(db, u);
@@ -372,4 +377,4 @@ function restore(db, crm) {
     .run(str(a.id, 64), Number(a.at) || now(), a.userId || null, a.clientId || null, a.leadId || null, a.dealId || null, a.objectId || null, J(a)));
 }
 
-module.exports = { restore, crmLoad, STAGES, addActivity, saveLeadTx };
+module.exports = { restore, crmLoad, STAGES, addActivity, saveLeadTx, saveTaskTx };

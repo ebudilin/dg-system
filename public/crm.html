@@ -584,6 +584,12 @@ button.object-tile:hover{border-color:var(--accent);box-shadow:var(--sh)}
 .object-overview dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:14px 0 0}
 .object-overview dt{font-size:12px;color:var(--muted)}
 .object-overview dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+.object-work-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin:16px 0}
+.object-work-summary .card{padding:12px}
+.object-work-summary h3{margin:0 0 6px}
+.object-work-summary p{margin:0 0 4px;overflow-wrap:anywhere}
+.object-publication-status{display:grid;gap:4px;margin:0 0 12px}
+#object-handoff{margin:12px 0}
 .object-overview-description{white-space:pre-wrap;overflow-wrap:anywhere}
 .object-overview-details{margin-top:16px}
 .object-overview-details>summary{cursor:pointer;font-weight:600;margin-bottom:12px}
@@ -1122,7 +1128,7 @@ function drawClient(){const x=dlgCtx.o,c=dlgCtx.orig;
   form.innerHTML=`<h2>${c?esc(c.name):'Новый клиент'}</h2>${c?`<div class="dlg2"><div style="display:flex;flex-direction:column;gap:12px">${fields}</div>${sidePanel({clientId:c.id})}</div>`:fields}${acts(!!c)}`}
 
 /* объект */
-const OBJ_PANES=[['main','Объект'],['own','Собственники и документы'],['files','Фото'],['access','Доступ к объекту'],['adlinks','Ссылки на объявления'],['ads','Выгрузка на ЦИАН'],['inq','Обращения'],['hist','Задачи и рекомендации']];
+const OBJ_PANES=[['main','Объект'],['own','Собственники и документы'],['work','Условия и оценка'],['files','Материалы'],['access','Доступ к объекту'],['adlinks','Объявления'],['ads','Выгрузка на ЦИАН'],['inq','Обращения'],['hist','Задачи и рекомендации']];
 function openObject(o,pane){
   if(!o&&!can())return;
   const hash=objectHash(o);
@@ -1237,9 +1243,114 @@ function objectOverview(x, OD){
   ${x.description?`<h3 style="margin-top:16px">Описание</h3><p class="object-overview-description">${esc(x.description)}</p>`:''}`;
 }
 
+const isApartmentSale=o=>o.kind==='flat'&&objectOffer(o)==='sale';
+const OBJECT_WORK_FIELDS=[
+  ['motivation','Причина продажи',1000],
+  ['decisionMaker','Кто принимает решение',300],
+  ['targetDate','Желаемый срок продажи','date'],
+  ['fee','Вознаграждение агентства',300],
+  ['questions','Что нужно уточнить',2000],
+  ['estimateLow','Нижняя оценка, ₽','number'],
+  ['estimateHigh','Верхняя оценка, ₽','number'],
+  ['analysis','Вывод по аналогам и обоснование цены',5000]
+];
+const OBJECT_MATERIALS=[
+  ['Планировка',f=>f.kind==='plan'],
+  ['Презентация с контактами',f=>f.kind==='doc'&&f.docType==='presentation'],
+  ['Презентация без контактов',f=>f.kind==='doc'&&f.docType==='presentation_clean']
+];
+function objectWorkPane(x,editing){
+  const work=x.work||{};
+  const analogs=work.comparables||[];
+  const table=analogs.length||editing?`<div class="tbl-wrap"><table>
+    <thead><tr><th>Адрес или ЖК</th><th>Источник цены</th><th>Площадь, м²</th><th>Цена, ₽</th><th>₽/м²</th><th>Дата</th><th>Источник</th>${editing?'<th></th>':''}</tr></thead>
+    <tbody>${analogs.map((a,i)=>{
+      const input=(key,label,type='text')=>`<input type="${type}" aria-label="${label}" data-analog-index="${i}" data-analog-key="${key}" value="${esc(a[key])}" ${type==='number'?'min="0" step="any"':''}>`;
+      return `<tr>
+        <td>${editing?input('address','Адрес или ЖК'):esc(a.address||'—')}</td>
+        <td>${editing?`<select aria-label="Источник цены" data-analog-index="${i}" data-analog-key="kind">${opt([['listing','Объявление'],['deal','Завершённая сделка']],a.kind)}</select>`:a.kind==='deal'?'Завершённая сделка':'Объявление'}</td>
+        <td>${editing?input('area','Площадь','number'):esc(a.area||'—')}</td>
+        <td>${editing?input('price','Цена','number'):money(a.price)||'—'}</td>
+        <td class="num">${a.price>0&&a.area>0?money(a.price/a.area):'—'}</td>
+        <td>${editing?input('date','Дата','date'):esc(a.date?dFmt(a.date):'—')}</td>
+        <td>${editing?input('source','Источник или ссылка'):esc(a.source||'—')}</td>
+        ${editing?`<td><button type="button" class="ghost" data-analog-delete="${i}" aria-label="Убрать аналог">✕</button></td>`:''}</tr>`;
+    }).join('')}</tbody></table></div>`:'<p class="muted">Аналоги ещё не добавлены.</p>';
+
+  return `<div class="fg3">${OBJECT_WORK_FIELDS.map(([key,label,limit])=>`
+    <label class="f ${limit>=1000?'full':''}"><span>${label}</span>
+      ${limit>=1000?`<textarea name="work_${key}" maxlength="${limit}" rows="3">${esc(work[key])}</textarea>`
+        :`<input name="work_${key}" value="${esc(work[key])}" ${limit==='date'?'type="date"':limit==='number'?'type="number" min="1" step="any" inputmode="decimal"':`maxlength="${limit}"`}>`}
+    </label>`).join('')}</div>
+    <p class="note">Согласованная цена для объявления — ${money(x.price)||'не указана'}. Её можно изменить в разделе «Объект».</p>
+    <h3>Аналоги для оценки</h3>${table}
+    ${editing&&analogs.length<40?'<button type="button" data-analog-add>Добавить аналог</button>':''}`;
+}
+function objectMaterialStatus(files){
+  if(!files)return '<p class="muted">Проверяю материалы…</p>';
+  return OBJECT_MATERIALS.map(([label,match])=>{
+    const f=files.find(match);
+    return `<p>${label} — ${f?`<a class="lnk" href="/files/${encodeURIComponent(f.id)}" target="_blank" rel="noopener">готова</a>`:'<span class="muted">ожидается</span>'}</p>`;
+  }).join('');
+}
+function objectListings(o){
+  return [['cian','ЦИАН','cian.ru'],['avito','Авито','avito.ru']].map(([key,label,domain])=>{
+    let url;
+    try{
+      const parsed=new URL(o.ads?.[key]);
+      if(['https:','http:'].includes(parsed.protocol)&&!parsed.username&&!parsed.password&&
+        (parsed.hostname===domain||parsed.hostname.endsWith('.'+domain)))url=parsed.href;
+    }catch(_){}
+    return `<p>${label} — ${url?`<a class="lnk" href="${esc(url)}" target="_blank" rel="noopener">открыть объявление</a>`:'<span class="muted">ссылка не добавлена</span>'}</p>`;
+  }).join('');
+}
+function objectHandoffPane(c){
+  const o=c.orig;
+  if(!o)return '';
+  const h=o.publicationHandoff;
+  const task=h&&D.tasks.find(t=>t.id===h.taskId);
+  const assignee=uName(task?.assigneeId||h?.recipientId);
+  const showForm=can()&&c.mode==='view'&&(!task||task.done)&&!['paused','failed','sold'].includes(o.status);
+  const users=D.users.filter(u=>u.active&&u.crmWrite);
+  return `<section class="card" style="margin-bottom:14px">
+    <h3>Передача на публикацию</h3>
+    <div class="object-publication-status">${objectListings(o)}</div>
+    ${o.description? `<details class="object-overview-details">
+      <summary>Текст для объявления</summary>
+      <p class="object-overview-description">${esc(o.description)}</p>
+      <button type="button" class="ghost" data-copy-object-description>Скопировать текст</button>
+    </details>`:''}
+    ${h?`<p>Передано: <strong>${esc(assignee||'Сотрудник')}</strong> · ${esc(dtFmt(h.at))}
+      ${task?` · <button type="button" class="ghost" data-open-task="${esc(task.id)}">${task.done?'Задача выполнена':'Открыть задачу'}</button>`:''}</p>`:''}
+    ${showForm?`<div class="r2" id="object-handoff">
+      <label class="f"><span>Кому передать</span><select id="object-publisher">${opt([['','Выберите сотрудника'],...users.map(u=>[u.id,u.name])],h?.recipientId||'')}</select></label>
+      <button type="button" class="primary" data-object-handoff>${h?'Передать повторно':'Передать на публикацию'}</button>
+    </div>
+    <p class="note">Для передачи нужны адрес, цена, текст объявления и фото. Планировку и презентации можно добавить позже.</p>`:''}
+  </section>`;
+}
+function objectWorkSummary(c){
+  const o=c.orig;
+  const t=nextTask(task=>task.objectId===o.id);
+  const inquiries=(D.inq||{})[o.id]?.n||0;
+  return `<div class="object-work-summary">
+    <section class="card"><h3>Следующее действие</h3>
+      <p>${t?`<button type="button" class="ghost" data-open-task="${esc(t.id)}">${esc(t.title)}</button> ${esc(dueLbl(t))}`:'Открытых задач нет'}</p>
+      <button type="button" class="ghost" data-pane-btn="inq">Обращения · ${inquiries}</button>
+    </section>
+    <section class="card"><h3>Объявления</h3>${objectListings(o)}
+      ${o.publicationHandoff?`<p class="muted">Передано на публикацию ${esc(dtFmt(o.publicationHandoff.at))}</p>`:''}
+      <button type="button" class="ghost" data-pane-btn="adlinks">К объявлениям</button>
+    </section>
+    <section class="card"><h3>Материалы</h3><div id="object-material-status">${objectMaterialStatus(c.files)}</div>
+      <button type="button" class="ghost" data-pane-btn="files">К материалам</button>
+    </section>
+  </div>`;
+}
+
 function drawObject(){const c=dlgCtx,x=c.o,o=c.orig,OD=D.dict.obj,res=['flat','house'].includes(x.kind),pane=c.pane;
   const viewing=c.mode==='view';
-  const editing=!viewing&&can();
+  const editing=!viewing&&can(),apartmentSale=isApartmentSale(x);
   const srcs=[...new Set([...OD.sources,...D.objects.map(y=>y.source).filter(Boolean)])];
   const r=readiness(x),ppm=x.price&&x.area?Math.round(x.price/x.area):0,cw=contractWarn(x);
   const days=o&&['active','deposit','paused'].includes(o.status)?Math.floor((Date.now()-(o.listedFrom?new Date(o.listedFrom+'T00:00:00').getTime():o.activeSince||Date.now()))/864e5):null;
@@ -1268,9 +1379,10 @@ function drawObject(){const c=dlgCtx,x=c.o,o=c.orig,OD=D.dict.obj,res=['flat','h
         :`<select name="status" class="ostsel os-${esc(x.status)}" aria-label="Статус">${opt(Object.entries(OD.status),x.status)}</select>`}
       <div class="ready" title="Не хватает: ${esc(r.miss.join(', ')||'ничего')}"><div class="meter"><i style="width:${r.p}%"></i></div><span>Готовность ${r.p}%</span></div></div></div>
     ${cw?`<div class="banner" style="margin:0">${esc(cw)}</div>`:''}
-    <div class="otabs" role="tablist">${OBJ_PANES.map(([k,l])=>`<button type="button" role="tab" data-pane-btn="${k}" aria-selected="${pane===k}" ${!o&&['inq','hist','files','ads'].includes(k)?'disabled title="Сначала сохраните объект"':''}>${l}</button>`).join('')}</div>
+    <div class="otabs" role="tablist">${OBJ_PANES.filter(([k])=>k!=='work'||apartmentSale).map(([k,l])=>`<button type="button" role="tab" data-pane-btn="${k}" aria-selected="${pane===k}" ${!o&&['inq','hist','files','ads'].includes(k)?'disabled title="Сначала сохраните объект"':''}>${l}</button>`).join('')}</div>
     ${P('access',accessPane(x,o))}
-    ${P('main',`${viewing?`${objectOverview(x,OD)}<details class="object-overview-details"><summary>Подробные сведения и история цены</summary>`:''}<div class="fg3">
+    ${apartmentSale?P('work',objectWorkPane(x,editing)):''}
+    ${P('main',`${viewing?`${objectOverview(x,OD)}${apartmentSale&&o?objectWorkSummary(c):''}<details class="object-overview-details"><summary>Подробные сведения и история цены</summary>`:''}<div class="fg3">
       <label class="f span2"><span>Название</span><input name="title" value="${esc(x.title)}" placeholder="2-к квартира, 64 м², ЖК …"></label>
       <label class="f"><span>Ответственный</span><select name="responsibleId">${opt([['','— не назначен —'],...D.users.filter(u=>u.active||u.id===x.responsibleId).map(u=>[u.id,u.name])],x.responsibleId)}</select></label>
       <label class="f span2"><span>Адрес</span><input name="address" value="${esc(x.address)}"></label>
@@ -1324,7 +1436,7 @@ function drawObject(){const c=dlgCtx,x=c.o,o=c.orig,OD=D.dict.obj,res=['flat','h
     ${P('files',`<div id="files-box">${filesHtml()}</div>
       <label class="f" style="margin-top:14px"><span>Папка с исходниками на Яндекс Диске (RAW-фото, видео)</span><input name="diskLink" type="url" value="${esc(x.diskLink||'')}" placeholder="https://disk.yandex.ru/…"></label>
       ${x.diskLink?`<div class="links"><a href="${esc(x.diskLink)}" target="_blank" rel="noopener">Открыть папку ↗</a></div>`:''}`)}
-    ${P('adlinks',adsLinksPane(x,o))}
+    ${P('adlinks',(apartmentSale?objectHandoffPane(c):'')+adsLinksPane(x,o))}
     ${P('ads',`<label class="f" style="max-width:320px;margin-bottom:10px"><span>Тип продажи (для объявления)</span><select name="saleType">${opt([['free','Свободная продажа'],['alternative','Альтернатива']],x.saleType||'free')}</select></label><div id="cian-box">${cianHtml()}</div>`)}
     ${P('hist',o?`<div class="side"><div class="rec-box"><h3>Рекомендации по продвижению</h3>
       <p class="note" style="margin:0 0 8px">Что стоит сделать по объекту. Отметьте выполненное или превратите совет в задачу — она появится у ответственного.</p>
@@ -1336,7 +1448,7 @@ function drawObject(){const c=dlgCtx,x=c.o,o=c.orig,OD=D.dict.obj,res=['flat','h
   // режим просмотра: поля только для чтения, кнопки правки скрыты
   if(viewing){
     form.querySelectorAll('.pane input,.pane textarea,.pane select').forEach(el=>{
-      if(el.closest('.addnote,[data-pane=inq],#disc-wrap'))return;
+      if(el.closest('.addnote,[data-pane=inq],#disc-wrap,#object-handoff'))return;
       if(el.matches('select,input[type=checkbox]'))el.disabled=true;
       else el.readOnly=true;
     });
@@ -1385,6 +1497,16 @@ function openExpFin(c,i){let d=$('#expdlg');if(!d){d=document.createElement('dia
     try{await run('expenseToFinance',c.orig.id,e2.id,acc,cat);c.orig=obj(c.orig.id);c.o=JSON.parse(JSON.stringify(c.orig));if(!c.o.priceHistory)c.o.priceHistory=[];c.draw();toast('Расход внесён в финансы')}catch(_){}};
   d.showModal()}
 function readObjForm(){readForm();const c=dlgCtx;
+  for(const [key] of OBJECT_WORK_FIELDS){
+    const name='work_'+key;
+    if(!Object.hasOwn(c.o,name))continue;
+    (c.o.work ||= {})[key]=c.o[name];
+    delete c.o[name];
+  }
+  form.querySelectorAll('[data-analog-index]').forEach(el=>{
+    const row=c.o.work?.comparables?.[Number(el.dataset.analogIndex)];
+    if(row)row[el.dataset.analogKey]=el.value;
+  });
   if(c.o){const a=Object.assign({},c.o.access||{});let touched=false;
     ['acc_who','acc_proxyName','acc_proxyPhone','acc_note','acc_keysAt'].forEach(k=>{if(k in c.o){touched=true;const key={acc_who:'who',acc_proxyName:'proxyName',acc_proxyPhone:'proxyPhone',acc_note:'accessNote',acc_keysAt:'keysAt'}[k];a[key]=c.o[k];delete c.o[k]}});
     if(touched||c.o.access)c.o.access=a
@@ -1404,6 +1526,37 @@ form.addEventListener('click',async e=>{const c=dlgCtx;if(!c||c.kind!=='object')
   if(b.hasAttribute('data-keys-check')){if(!c.orig)return toast('Сначала сохраните объект.');
     const where=(c.o.access&&c.o.access.keysAt)||'';
     try{const r=await api('keysVerified',c.orig.id,where);apply(r);c.orig=obj(c.orig.id);c.o=JSON.parse(JSON.stringify(c.orig));c.draw();toast('Ключи отмечены как проверенные. Ответственный уведомлён.')}catch(err){toast(err.message)}return}
+  if(b.matches('[data-analog-add],[data-analog-delete]')){
+    if(c.mode!=='edit'||!can())return;
+    readObjForm();
+    const analogs=(x.work ||= {}).comparables ||= [];
+    if(b.hasAttribute('data-analog-add')){
+      if(analogs.length>=40)return;
+      analogs.push({kind:'listing'});
+    }else analogs.splice(Number(b.dataset.analogDelete),1);
+    c.dirty=true;
+    c.draw();
+    return;
+  }
+  if(b.hasAttribute('data-copy-object-description')){
+    const text=c.orig?.description||'';
+    try{await navigator.clipboard.writeText(text);toast('Текст объявления скопирован')}
+    catch(_){toast('Выделите и скопируйте текст вручную.')}
+    return;
+  }
+  if(b.hasAttribute('data-object-handoff')){
+    if(!can()||c.mode!=='view'||!c.orig||saving)return;
+    const recipient=Number($('#object-publisher')?.value);
+    if(!recipient)return toast('Выберите сотрудника для публикации.');
+    try{
+      await run('handoffObjectPublication',c.orig.id,recipient);
+      if(dlgCtx!==c)return;
+      c.o=Object.assign({},c.o,{publicationHandoff:c.orig.publicationHandoff});
+      c.draw();
+      toast('Задача на публикацию передана');
+    }catch(_){}
+    return;
+  }
   if(b.hasAttribute('data-mode-edit')){if(!can())return;c.mode='edit';c.draw();return}
   if(b.hasAttribute('data-mode-view')){
     if(!c.orig||saving)return;
@@ -1468,7 +1621,7 @@ function openTask(t,preset){
   const x=t?Object.assign({},t):Object.assign({id:'',title:'',note:'',due:today(),time:'',assigneeId:ME.id,clientId:'',leadId:'',dealId:'',objectId:'',done:false},preset||{});
   openDlg({kind:'task',orig:t||null,o:x,draw:drawTask});
 }
-function drawTask(){const x=dlgCtx.o,t=dlgCtx.orig;
+function drawTask(){const x=dlgCtx.o,t=dlgCtx.orig,o=obj(t?.objectId);
   form.innerHTML=`<h2>${t?'Задача':'Новая задача'}</h2>${t?`<p class="note" style="margin:0 0 12px"><b>Поставил:</b> ${esc(uName(t.createdBy)||'не указан')}${t.createdAt?', '+esc(dtFmt(t.createdAt)):''}</p>`:''}<div class="fg">
     <label class="f full"><span>Что сделать</span><input name="title" value="${esc(x.title)}" required></label>
     <label class="f"><span>Срок</span><input name="due" type="date" value="${esc(x.due)}"></label>
@@ -1482,6 +1635,7 @@ function drawTask(){const x=dlgCtx.o,t=dlgCtx.orig;
     <label class="f"><span>Объект</span><select name="objectId">${objectsOpt(x.objectId)}</select></label>
     <label class="f full"><span>Подробности</span><textarea name="note" rows="3">${esc(x.note)}</textarea></label>
     ${t?`<label class="checks full"><label><input type="checkbox" name="done" ${x.done?'checked':''}> Выполнено</label></label>`:''}</div>
+    ${o?`<div class="links"><a data-open-object="${esc(o.id)}" ${o.publicationHandoff?.taskId===t.id?'data-object-pane="adlinks"':''}>${o.publicationHandoff?.taskId===t.id?'Открыть объявления объекта':'Открыть объект'}</a></div>`:''}
     ${t?`<h3 style="margin-top:18px">Обсуждение</h3><div id="disc-wrap" data-ent="task" data-id="${esc(t.id)}"></div>`:''}
     ${acts(!!t)}`}
 
@@ -1556,7 +1710,7 @@ form.addEventListener('click',async e=>{const b=e.target.closest('button,a');if(
   const jump=b.dataset.openLead||b.dataset.openClient||b.dataset.openDeal||b.dataset.openObject||b.dataset.newLeadFor;
   if(jump&&!b.href){e.preventDefault();
     if(b.dataset.openLead)openLead(lead(b.dataset.openLead));else if(b.dataset.openClient)openClient(cl(b.dataset.openClient));
-    else if(b.dataset.openDeal)openDeal(deal(b.dataset.openDeal));else if(b.dataset.openObject)openObject(obj(b.dataset.openObject));
+    else if(b.dataset.openDeal)openDeal(deal(b.dataset.openDeal));else if(b.dataset.openObject)openObject(obj(b.dataset.openObject),b.dataset.objectPane);
     else if(b.dataset.newLeadFor)openLead(null,{clientId:b.dataset.newLeadFor});}
 });
 form.addEventListener('change',async e=>{const cb=e.target.closest('[data-done]');if(cb){e.stopPropagation();await toggleDone(cb.dataset.done,cb.checked);dlgCtx&&dlgCtx.draw();if(dlgCtx&&dlgCtx.feed)loadFeed()}},true);
@@ -1753,10 +1907,17 @@ app.addEventListener('click',async e=>{const b=e.target.closest('[data-acc]');if
   }catch(err){toast(err.message)}});
 
 /* ---------- файлы объекта ---------- */
-const DOC_TYPES={contract:'Договор с собственником',egrn:'Выписка ЕГРН',title:'Правоустанавливающие документы',id:'Документы собственника',tech:'Техпаспорт / план БТИ',other:'Прочее'};
+const DOC_TYPES={contract:'Договор с собственником',egrn:'Выписка ЕГРН',title:'Правоустанавливающие документы',id:'Документы собственника',tech:'Техпаспорт / план БТИ',presentation:'Презентация с контактами',presentation_clean:'Презентация без контактов',other:'Прочее'};
 const fsize=n=>n>=1e6?(n/1e6).toFixed(1).replace('.',',')+' МБ':Math.max(1,Math.round(n/1e3))+' КБ';
+function refreshObjectFiles(c){
+  if(dlgCtx!==c)return;
+  const box=$('#files-box');
+  if(box)box.innerHTML=filesHtml();
+  const status=$('#object-material-status');
+  if(status)status.innerHTML=objectMaterialStatus(c.files);
+}
 async function loadFiles(){const c=dlgCtx;if(!c||c.kind!=='object'||!c.orig)return;
-  try{c.files=await api('listFiles',c.orig.id);if(dlgCtx===c){const el=$('#files-box');if(el)el.innerHTML=filesHtml()}}catch(e){toast(e.message)}}
+  try{c.files=await api('listFiles',c.orig.id);refreshObjectFiles(c)}catch(e){toast(e.message)}}
 function filesHtml(){const c=dlgCtx,o=c.orig,editing=c.mode==='edit'&&can();if(!o)return '<p class="muted">Сначала сохраните объект — потом можно загружать файлы.</p>';
   if(!c.files)return '<p class="muted">Загружаю…</p>';
   const grid=kind=>{const fs=c.files.filter(f=>f.kind===kind);
@@ -1790,12 +1951,16 @@ async function uploadFiles(kind,list){const c=dlgCtx;if(!c||!c.orig)return;const
   if(st())st().textContent='';await loadFiles();toast('Загружено')}
 form.addEventListener('change',e=>{const t=e.target;if(!dlgCtx||dlgCtx.kind!=='object')return;
   if(t.dataset.fup&&t.files&&t.files.length){uploadFiles(t.dataset.fup,[...t.files]);t.value='';return}
-  if(t.dataset.fdoctype){api('setFileDocType',t.dataset.fdoctype,t.value).then(fs=>{dlgCtx.files=fs}).catch(err=>toast(err.message));return}});
+  if(t.dataset.fdoctype){
+    const c=dlgCtx;
+    api('setFileDocType',t.dataset.fdoctype,t.value).then(fs=>{c.files=fs;refreshObjectFiles(c)}).catch(err=>toast(err.message));
+  }});
+
 form.addEventListener('click',async e=>{const c=dlgCtx;if(!c||c.kind!=='object')return;const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.fdel){if(!confirm('Удалить файл?'))return;try{c.files=await api('deleteFile',b.dataset.fdel);$('#files-box').innerHTML=filesHtml()}catch(err){toast(err.message)}return}
+  if(b.dataset.fdel){if(!confirm('Удалить файл?'))return;try{c.files=await api('deleteFile',b.dataset.fdel);refreshObjectFiles(c)}catch(err){toast(err.message)}return}
   if(b.dataset.fmove||b.dataset.fmain){const id=b.dataset.fmove||b.dataset.fmain,f=c.files.find(x=>x.id===id),same=c.files.filter(x=>x.kind===f.kind),i=same.indexOf(f);
     if(b.dataset.fmain){same.splice(i,1);same.unshift(f)}else{const j=i+(+b.dataset.d);if(j<0||j>=same.length)return;[same[i],same[j]]=[same[j],same[i]]}
-    try{c.files=await api('reorderFiles',c.orig.id,same.map(x=>x.id));$('#files-box').innerHTML=filesHtml()}catch(err){toast(err.message)}return}
+    try{c.files=await api('reorderFiles',c.orig.id,same.map(x=>x.id));refreshObjectFiles(c)}catch(err){toast(err.message)}return}
   if(b.dataset.cian){const st=b.dataset.cian;
     if(st==='on'&&!confirm('Включить выгрузку объекта на ЦИАН?\n\nОбъект попадёт в фид, и при следующей проверке фида ЦИАН создаст объявление. Как оно будет опубликовано и сколько это стоит — зависит от настроек вашего кабинета на ЦИАН.'))return;
     try{await run('setCianState',c.orig.id,st);c.orig=obj(c.orig.id);c.cian=null;loadCian();toast({on:'Объект выгружается на ЦИАН',ready:'Отмечен как готовый — ждёт решения учредителя',off:'Выгрузка выключена'}[st])}catch(_){}return}

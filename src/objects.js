@@ -120,6 +120,38 @@ function cleanMaxChatUrl(value) {
   throw new ApiError('Укажите ссылку на чат MAX, которая начинается с https://max.ru/ или https://web.max.ru/.');
 }
 
+function cleanWork(work, previous) {
+  const values = Object.assign({}, previous, work);
+  const low = numOrBlank(values.estimateLow), high = numOrBlank(values.estimateHigh);
+  const validPrice = n => n === '' || (Number.isFinite(n) && n > 0);
+  if (!validPrice(low) || !validPrice(high) || (low && high && Number(low) > Number(high))) {
+    throw new ApiError('Проверьте диапазон оценки: укажите положительные суммы, минимум не выше максимума.');
+  }
+  const comparables = (Array.isArray(values.comparables) ? values.comparables : []).slice(0, 40).map(row => {
+    const a = row || {};
+    const area = Number(a.area), price = Number(a.price);
+    return {
+      address: str(a.address, 400).trim(),
+      kind: a.kind === 'deal' ? 'deal' : 'listing',
+      area: Number.isFinite(area) && area > 0 ? area : '',
+      price: Number.isFinite(price) && price > 0 ? price : '',
+      date: isDate(a.date) ? a.date : '',
+      source: str(a.source, 1000).trim()
+    };
+  }).filter(a => a.address || a.area || a.price || a.date || a.source);
+  return {
+    motivation: str(values.motivation, 1000).trim(),
+    decisionMaker: str(values.decisionMaker, 300).trim(),
+    targetDate: isDate(values.targetDate) ? values.targetDate : '',
+    fee: str(values.fee, 300).trim(),
+    questions: str(values.questions, 2000).trim(),
+    estimateLow: low,
+    estimateHigh: high,
+    analysis: str(values.analysis, 5000).trim(),
+    comparables
+  };
+}
+
 function cleanObject(db, o, prev) {
   const p = prev || {};
   const x = {
@@ -143,6 +175,8 @@ function cleanObject(db, o, prev) {
     price: numOrBlank(o.price), saleReason: str(o.saleReason, 1000),
     description: str(o.description, 5000), developer: str(o.developer, 200), link: str(o.link, 1000), diskLink: /^https?:\/\//.test(o.diskLink || '') ? str(o.diskLink, 1000) : '', note: str(o.note, 5000),
     maxChatUrl: Object.hasOwn(o, 'maxChatUrl') ? cleanMaxChatUrl(o.maxChatUrl) : (p.maxChatUrl || ''),
+    work: cleanWork(o.work, p.work),
+    publicationHandoff: p.publicationHandoff || null,
     // договор с собственником
     contractDate: isDate(o.contractDate) ? o.contractDate : '', contractUntil: isDate(o.contractUntil) ? o.contractUntil : '', exclusive: !!o.exclusive,
     // продвижение и расходы
@@ -207,6 +241,43 @@ def('saveObject', 'crm_w', (db, u, o, newOwners) => {
     saved = x;
   });
   return { object: saved, data: require('./crm').crmLoad(db, u) };
+});
+
+def('handoffObjectPublication', 'crm_w', (db, u, id, assigneeId) => {
+  const crm = require('./crm');
+  tx(db, () => {
+    const row = db.prepare('SELECT data FROM objects WHERE id=?').get(str(id, 64));
+    if (!row) throw new ApiError('Объект не найден.');
+    const o = P(row.data);
+    if (o.kind !== 'flat' || o.offer === 'rent') throw new ApiError('Передача пока доступна для продажи квартир.');
+    if (['paused', 'failed', 'sold'].includes(o.status)) throw new ApiError('Возобновите работу с объектом перед передачей.');
+    const recipient = db.prepare("SELECT id, name FROM users WHERE id=? AND active=1 AND role IN ('owner','staff')").get(Number(assigneeId));
+    if (!recipient) throw new ApiError('Выберите сотрудника с правом работы в CRM.');
+    const handoff = o.publicationHandoff;
+    const pending = handoff && db.prepare('SELECT assignee FROM tasks WHERE id=? AND done=0').get(handoff.taskId);
+    if (pending) {
+      if (pending.assignee !== recipient.id) throw new ApiError('Задача на публикацию уже открыта. Ответственного можно изменить в задаче.');
+      return;
+    }
+    const missing = [];
+    if (!String(o.address || '').trim()) missing.push('адрес');
+    if (!(Number(o.price) > 0)) missing.push('согласованная цена');
+    if (!String(o.description || '').trim()) missing.push('текст объявления');
+    if (!db.prepare("SELECT 1 FROM files WHERE object_id=? AND kind='photo' LIMIT 1").get(o.id)) missing.push('фото');
+    if (missing.length) throw new ApiError('Для передачи заполните: ' + missing.join(', ') + '.');
+
+    const at = now();
+    const task = crm.saveTaskTx(db, u, {
+      objectId: o.id, assigneeId: recipient.id,
+      title: 'Опубликовать на ЦИАН и Авито — ' + (o.address || o.title)
+    });
+    o.publicationHandoff = { taskId: task.id, recipientId: recipient.id, by: u.id, at };
+    o.updatedAt = at;
+    db.prepare('UPDATE objects SET data=?, updated_at=? WHERE id=?').run(J(o), at, o.id);
+    addEvent(db, u, 'Объект передан на публикацию · ' + recipient.name, o.id, o.ownerId);
+    bump(db);
+  });
+  return crm.crmLoad(db, u);
 });
 
 def('deleteObject', 'crm_w', (db, u, id) => {
