@@ -550,6 +550,9 @@ dialog.fullscr .dlg{padding:20px 28px}
 .disk-btn .ico{font-size:15px;line-height:1}
 @media (max-width:560px){.site-foot .foot-actions{width:100%}.disk-btn,.site-foot .req{flex:1 1 auto;justify-content:center}}
 .object-catalog-controls{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px}
+.object-section{margin:18px 0 24px}
+.object-section>h2{font-size:20px;margin:0;padding:0 0 8px;border-bottom:1px solid var(--line)}
+.object-section h3{margin:13px 0 4px;color:var(--ink)}
 .object-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
 button.object-tile{display:flex;flex-direction:column;align-items:stretch;width:100%;height:100%;padding:0;gap:0;overflow:hidden;text-align:left;white-space:normal;border-radius:var(--r-lg);background:var(--surface);color:var(--ink);box-shadow:var(--sh-sm)}
 button.object-tile:hover{border-color:var(--accent);box-shadow:var(--sh)}
@@ -623,7 +626,7 @@ const SOURCES=['Рекомендация','Повторный клиент','А�
 const OPEN_STAGES=['new','work','show','talks'];
 
 let D=null, ME=null, version=null, saving=0, dlgCtx=null;
-const V={tab:(location.hash||'').slice(1)||'calls', lf:{owner:'',q:'',kind:'',lost:false}, cf:{q:'',type:'',quiet:30,open:true,grp:'clients'}, of:{q:'',kind:'',offer:'',status:'work',resp:'',view:'tiles'}, tf:{who:'me',done:false,view:'list',q:'',link:''}, df:{q:'',st:'open'}, clf:{view:'todo',mine:false,type:'all',q:''}};
+const V={tab:(location.hash||'').slice(1)||'calls', lf:{owner:'',q:'',kind:'',lost:false}, cf:{q:'',type:'',quiet:30,open:true,grp:'clients'}, of:{q:'',section:'',kind:'',offer:'',status:'work',resp:'',view:'tiles'}, tf:{who:'me',done:false,view:'list',q:'',link:''}, df:{q:'',st:'open'}, clf:{view:'todo',mine:false,type:'all',q:''}};
 try{if(localStorage.getItem('dg_object_view')==='table')V.of.view='table'}catch(_){}
 try{const tv=localStorage.getItem('dg_task_view');if(tv==='board'||tv==='list')V.tf.view=tv}catch(_){}
 const can=()=>!!ME&&(ME.role==='owner'||ME.role==='staff');
@@ -828,6 +831,14 @@ function vClients(){
 
 /* ---------- Объекты ---------- */
 const objectOffer=o=>o.offer==='rent'?'rent':'sale';
+const OBJECT_SECTIONS=[
+  {id:'residential',label:'Жилая недвижимость',kinds:['flat']},
+  {id:'country',label:'Загородная недвижимость',kinds:['house']},
+  {id:'commercial',label:'Коммерческая недвижимость',kinds:['office','gab','retail','warehouse']},
+  {id:'unclassified',label:'Без раздела',kinds:[]}
+];
+const OBJECT_OFFERS=[['sale','Продажа'],['rent','Аренда']];
+
 function objectIdentity(o){
   return [o.rooms==='studio'?'Студия':o.rooms?o.rooms+' комн.':'',o.floor!==''&&o.floor!=null?'Этаж '+o.floor:'',o.cadastral?'Кад. № '+o.cadastral:'','ID '+o.id]
     .filter(Boolean).join(' · ');
@@ -864,19 +875,26 @@ function objectTile(o, OD, agentPhones){
 function vObjects(){
   const f=V.of,q=f.q.trim().toLowerCase(),OD=D.dict.obj;
   const inWork=s=>['draft','active','paused','deposit'].includes(s);
-  const list=D.objects.filter(o=>(!f.kind||o.kind===f.kind)&&(!f.offer||objectOffer(o)===f.offer)&&(f.status==='all'||(f.status==='work'?inWork(o.status):o.status===f.status))
+  const kinds=Object.keys(OD.kinds);
+  const knownTypes=new Set(OBJECT_SECTIONS.flatMap(section=>section.kinds));
+  const sections=OBJECT_SECTIONS.map(section=>section.id==='unclassified'
+    ?{...section,kinds:kinds.filter(kind=>!knownTypes.has(kind))}
+    :section);
+  const visibleKinds=sections.find(section=>section.id===f.section)?.kinds||kinds;
+  const objectKind=o=>Object.hasOwn(OD.kinds,o.kind)?o.kind:'other';
+  const list=D.objects.filter(o=>visibleKinds.includes(objectKind(o))&&(!f.kind||objectKind(o)===f.kind)&&(!f.offer||objectOffer(o)===f.offer)&&(f.status==='all'||(f.status==='work'?inWork(o.status):o.status===f.status))
     &&(!f.resp||String(o.responsibleId||'')===f.resp)&&(!q||(o.title+' '+o.address+' '+o.metro+' '+o.developer+' '+o.cadastral+' '+o.id+' '+(o.owners||[]).map(clName).join(' ')).toLowerCase().includes(q)));
   let h=`<div class="toolbar"><label class="f grow"><span>Поиск</span><input id="of-q" value="${esc(f.q)}" placeholder="Название, адрес, метро, собственник, кадастровый №, ID"></label>
     <label class="f"><span>Статус</span><select id="of-status">${opt([['work','В работе (без срывов и реализованных)'],['all','Все'],...Object.entries(OD.status)],f.status)}</select></label>
     <label class="f"><span>Ответственный</span><select id="of-resp">${opt([['','Все'],...D.users.filter(u=>u.active).map(u=>[u.id,u.name])],f.resp)}</select></label>
-    <label class="f"><span>Вид</span><select id="of-kind">${opt([['','Все'],...Object.entries(OD.kinds)],f.kind)}</select></label>
-    <label class="f"><span>Операция</span><select id="of-offer">${opt([['','Все'],['sale','Продажа'],['rent','Аренда']],f.offer)}</select></label></div>`;
+    <label class="f"><span>Раздел</span><select id="of-section">${opt([['','Все разделы'],...sections.map(section=>[section.id,section.label])],f.section)}</select></label>
+    <label class="f"><span>Тип объекта</span><select id="of-kind">${opt([['','Все типы'],...visibleKinds.map(kind=>[kind,OD.kinds[kind]])],f.kind)}</select></label>
+    <label class="f"><span>Операция</span><select id="of-offer">${opt([['','Все'],...OBJECT_OFFERS],f.offer)}</select></label></div>`;
   const cnt={};D.objects.forEach(o=>cnt[o.status]=(cnt[o.status]||0)+1);
   h+=`<div class="object-catalog-controls"><div class="stbar">${Object.entries(OD.status).map(([k,l])=>`<button class="ost os-${k}" data-ost="${k}" aria-pressed="${f.status===k}">${esc(l)} <b>${cnt[k]||0}</b></button>`).join('')}</div>
     <div class="seg" role="group" aria-label="Вид каталога">${[['tiles','Плитка'],['table','Таблица']].map(([key,label])=>
       `<button type="button" id="object-view-${key}" data-object-view="${key}" aria-pressed="${f.view===key}">${label}</button>`).join('')}</div></div>`;
   if(!list.length)return h+`<div class="card empty">${D.objects.length?'По фильтру ничего нет.':'Объектов пока нет. Добавьте первый кнопкой «+ Объект».'}</div>`;
-    // Группировка: сначала по типу сделки (продажа/аренда), внутри — по виду объекта.
   const agentPhones=new Map();
   if(f.view==='tiles'){
     for(const [number,userId] of Object.entries(D.vnums||{})){
@@ -884,10 +902,12 @@ function vObjects(){
       if(/^7\d{10}$/.test(number)&&!agentPhones.has(key))agentPhones.set(key,number);
     }
   }
-  const GRP_ORDER = ['sale','rent'];
-  const OFFER = {sale:'Продажа', rent:'Аренда'};
-  const byOffer = {};
-  list.forEach(o => { const k = objectOffer(o); (byOffer[k] = byOffer[k] || []).push(o); });
+  const grouped=new Map();
+  for(const o of list){
+    const key=objectOffer(o)+'/'+objectKind(o);
+    if(!grouped.has(key))grouped.set(key,[]);
+    grouped.get(key).push(o);
+  }
   const rowHtml = o => {
     const r=readiness(o),days=['active','deposit','paused'].includes(o.status)?Math.floor((Date.now()-(o.listedFrom?new Date(o.listedFrom+'T00:00:00').getTime():o.activeSince||Date.now()))/864e5):null,
       iq=(D.inq||{})[o.id],ppm=o.price&&o.area?Math.round(o.price/o.area):0,cw=contractWarn(o);
@@ -903,28 +923,30 @@ function vObjects(){
       <td class="r num">${days!=null?days+' дн.':''}${o.listedFrom?`<div class="muted" style="font-size:11px">с ${dFmt(o.listedFrom)}</div>`:''}</td><td class="r num">${iq?iq.n:''}</td>
       <td><div class="meter" title="${r.p}%: не заполнено — ${esc(r.miss.join(', ')||'всё готово')}"><i style="width:${r.p}%"></i></div><span class="muted" style="font-size:11px">${r.p}%</span></td></tr>`;
   };
-  let total = 0;
-  for (const off of GRP_ORDER) {
-    const items = byOffer[off]; if (!items || !items.length) continue;
-    h += `<div class="obj-offer"><h2>${OFFER[off]} <span class="muted" style="font-size:13px;font-weight:500">· ${items.length}</span></h2>`;
-    // внутри — по видам объекта в порядке словаря
-    const byKind = {};
-    items.forEach(o => { const k = OD.kinds[o.kind] ? o.kind : 'other'; (byKind[k] = byKind[k] || []).push(o); });
-    for (const kind of Object.keys(OD.kinds)) {
-      const grp = byKind[kind]; if (!grp || !grp.length) continue;
-      grp.sort((a,b)=>(a.title||a.address||'').localeCompare(b.title||b.address||'','ru'));
-      total += grp.length;
-      h += `<div class="grp">${esc(OD.kinds[kind])} · ${grp.length}</div>`;
-      if(f.view==='tiles'){
-        h += `<div class="object-grid">${grp.map(o=>objectTile(o,OD,agentPhones)).join('')}</div>`;
-        continue;
+  for(const section of sections){
+    const offers=OBJECT_OFFERS.map(([offer,label])=>{
+      const groups=section.kinds.map(kind=>[kind,grouped.get(offer+'/'+kind)]).filter(([,items])=>items?.length);
+      return {offer,label,groups,count:groups.reduce((sum,[,items])=>sum+items.length,0)};
+    }).filter(offer=>offer.count);
+    if(!offers.length)continue;
+    h+=`<section class="object-section" aria-labelledby="object-section-${section.id}"><h2 id="object-section-${section.id}">${section.label}</h2>`;
+    for(const {offer,label,groups,count} of offers){
+      h+=`<div class="obj-offer" data-object-offer="${offer}"><h3>${label} <span class="muted" style="font-size:13px;font-weight:500">· ${count}</span></h3>`;
+      for(const [kind,items] of groups){
+        items.sort((a,b)=>(a.title||a.address||'').localeCompare(b.title||b.address||'','ru'));
+        h+=`<h4 class="grp">${esc(OD.kinds[kind])} · ${items.length}</h4>`;
+        if(f.view==='tiles'){
+          h+=`<div class="object-grid">${items.map(o=>objectTile(o,OD,agentPhones)).join('')}</div>`;
+          continue;
+        }
+        h+=`<div class="tbl-wrap"><table class="obj-tbl"><colgroup><col><col style="width:128px"><col style="width:168px"><col style="width:150px"><col style="width:96px"><col style="width:126px"><col style="width:112px"><col style="width:136px"></colgroup><thead><tr><th>Объект</th><th>Статус</th><th>Ответственный</th><th class="r">Цена</th><th class="r">Площадь</th><th class="r">В экспозиции</th><th class="r">Обращения</th><th class="r">Готовность</th></tr></thead>
+          <tbody>${items.map(rowHtml).join('')}</tbody></table></div>`;
       }
-      h += `<div class="tbl-wrap"><table class="obj-tbl"><colgroup><col><col style="width:128px"><col style="width:168px"><col style="width:150px"><col style="width:96px"><col style="width:126px"><col style="width:112px"><col style="width:136px"></colgroup><thead><tr><th>Объект</th><th>Статус</th><th>Ответственный</th><th class="r">Цена</th><th class="r">Площадь</th><th class="r">В экспозиции</th><th class="r">Обращения</th><th class="r">Готовность</th></tr></thead>
-      <tbody>${grp.map(rowHtml).join('')}</tbody></table></div>`;
+      h+='</div>';
     }
-    h += '</div>';
+    h+='</section>';
   }
-  h += `<p class="note">Объектов: ${total}.${f.view==='table'?' Готовность — заполнены ключевые поля и выполнены советы по продвижению; наведите на полоску, чтобы увидеть, чего не хватает.':''}</p>`;
+  h+=`<p class="note">Объектов: ${list.length}.${f.view==='table'?' Готовность — заполнены ключевые поля и выполнены советы по продвижению; наведите на полоску, чтобы увидеть, чего не хватает.':''}</p>`;
   return h}
 function contractWarn(o){if(!o.contractUntil||['sold','failed'].includes(o.status))return '';const d=Math.ceil((new Date(o.contractUntil+'T12:00:00')-Date.now())/864e5);
   return d<0?'Договор с собственником истёк '+dFmt(o.contractUntil):d<=14?'Договор с собственником истекает через '+d+' дн.':''}
@@ -1421,6 +1443,13 @@ app.addEventListener('error',e=>{
 app.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.retype&&t.value){const c=cl(t.dataset.retype);if(c)run('crmSaveClient',Object.assign({},c,{types:[t.value]})).then(()=>toast(c.name+' → '+(CP_TYPES.find(x=>x[0]===t.value)||[])[1])).catch(()=>{});return}
   if(t.dataset.done!=null){toggleDone(t.dataset.done,t.checked);return}
+  if(t.id==='of-section'){
+    V.of.section=t.value;
+    V.of.kind='';
+    render();
+    $('#of-section')?.focus();
+    return;
+  }
   const map={'lf-owner':['lf','owner'],'lf-kind':['lf','kind'],'cf-type':['cf','type'],'cf-quiet':['cf','quiet'],'of-kind':['of','kind'],'of-offer':['of','offer'],'of-status':['of','status'],'of-resp':['of','resp'],'tf-link':['tf','link'],'cl-type':['clf','type']};
   if(map[t.id]){V[map[t.id][0]][map[t.id][1]]=t.value;render();return}
   if(t.id==='lf-lost'){V.lf.lost=t.checked;render();return}
