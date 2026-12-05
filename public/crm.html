@@ -549,6 +549,20 @@ dialog.fullscr .dlg{padding:20px 28px}
 .disk-btn:hover{background:#FFCE1F;color:#1B1B1B}
 .disk-btn .ico{font-size:15px;line-height:1}
 @media (max-width:560px){.site-foot .foot-actions{width:100%}.disk-btn,.site-foot .req{flex:1 1 auto;justify-content:center}}
+.object-catalog-controls{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px}
+.object-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
+button.object-tile{display:flex;flex-direction:column;align-items:stretch;width:100%;height:100%;padding:0;gap:0;overflow:hidden;text-align:left;white-space:normal;border-radius:var(--r-lg);background:var(--surface);color:var(--ink);box-shadow:var(--sh-sm)}
+button.object-tile:hover{border-color:var(--accent);box-shadow:var(--sh)}
+.object-tile:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.object-cover{position:relative;display:grid;place-items:center;aspect-ratio:16/10;background:var(--sunk);color:var(--muted)}
+.object-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.object-tile-body{display:grid;align-content:start;gap:5px;padding:14px 16px;flex:1;overflow-wrap:anywhere}
+.object-tile-price{font-size:clamp(20px,2.5vw,25px);line-height:1.2;font-variant-numeric:tabular-nums}
+.object-tile-price small{font-size:.65em;font-weight:600;color:var(--muted)}
+.object-tile-specs{font-size:14px;font-weight:600}
+.object-tile-address{color:var(--muted);font-size:13px}
+.object-tile-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:9px 16px;background:var(--sunk);border-top:1px solid var(--line);font-size:12px;overflow-wrap:anywhere}
+.object-id{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
 </style></head>
 <body>
 <header class="top">
@@ -607,7 +621,8 @@ const SOURCES=['Рекомендация','Повторный клиент','А�
 const OPEN_STAGES=['new','work','show','talks'];
 
 let D=null, ME=null, version=null, saving=0, dlgCtx=null;
-const V={tab:(location.hash||'').slice(1)||'calls', lf:{owner:'',q:'',kind:'',lost:false}, cf:{q:'',type:'',quiet:30,open:true,grp:'clients'}, of:{q:'',kind:'',offer:'',status:'work',resp:''}, tf:{who:'me',done:false,view:'list',q:'',link:''}, df:{q:'',st:'open'}, clf:{view:'todo',mine:false,type:'all',q:''}};
+const V={tab:(location.hash||'').slice(1)||'calls', lf:{owner:'',q:'',kind:'',lost:false}, cf:{q:'',type:'',quiet:30,open:true,grp:'clients'}, of:{q:'',kind:'',offer:'',status:'work',resp:'',view:'tiles'}, tf:{who:'me',done:false,view:'list',q:'',link:''}, df:{q:'',st:'open'}, clf:{view:'todo',mine:false,type:'all',q:''}};
+try{if(localStorage.getItem('dg_object_view')==='table')V.of.view='table'}catch(_){}
 try{const tv=localStorage.getItem('dg_task_view');if(tv==='board'||tv==='list')V.tf.view=tv}catch(_){}
 const can=()=>!!ME&&(ME.role==='owner'||ME.role==='staff');
 const fin=()=>!!ME&&(ME.finance==='view'||ME.finance==='edit');
@@ -810,24 +825,58 @@ function vClients(){
   return h}
 
 /* ---------- Объекты ---------- */
+const objectOffer=o=>o.offer==='rent'?'rent':'sale';
+function objectIdentity(o){
+  return [o.rooms==='studio'?'Студия':o.rooms?o.rooms+' комн.':'',o.floor!==''&&o.floor!=null?'Этаж '+o.floor:'',o.cadastral?'Кад. № '+o.cadastral:'','ID '+o.id]
+    .filter(Boolean).join(' · ');
+}
+function objectTile(o, OD){
+  const cover=D.objectCovers?.[o.id];
+  const image=cover?'<img loading="lazy" decoding="async" src="/files/'+encodeURIComponent(cover.id)+(cover.thumb?'/thumb':'')+'" alt="">':'';
+  const rooms=o.rooms==='studio'?'Студия':o.rooms?o.rooms+' комн.':'';
+  const floor=o.floor!==''&&o.floor!=null?(o.floors?o.floor+'/'+o.floors:o.floor)+' этаж':'';
+  const kind=OD.kinds[o.kind]||'Другое';
+  const specs=[kind,rooms,o.area>0?NF.format(o.area)+' м²':'',floor].filter(Boolean).join(' · ');
+  const price=money(o.price);
+  const title=o.title?.trim();
+  const showTitle=title&&title!==o.address?.trim()&&title.toLowerCase()!==kind.toLowerCase();
+  const agent=uName(o.responsibleId);
+  return `<button type="button" class="object-tile" data-open-object="${esc(o.id)}">
+    <span class="object-cover" aria-hidden="true"><span>Нет фото</span>${image}</span>
+    <span class="object-tile-body">
+      <strong class="object-tile-price">${price||'Цена не указана'}${price&&objectOffer(o)==='rent'?' <small>/ мес.</small>':''}</strong>
+      <span class="object-tile-specs">${esc(specs)}</span>
+      ${showTitle?`<span>${esc(title)}</span>`:''}
+      ${o.metro?`<span>м. ${esc(o.metro)}</span>`:''}
+      <span class="object-tile-address">${esc(o.address||'Адрес не указан')}</span>
+      <span class="object-id">${o.cadastral?'Кад. № '+esc(o.cadastral)+' · ':''}ID ${esc(o.id)}</span>
+    </span>
+    <span class="object-tile-footer">
+      <span>${agent?`Агент · <strong>${esc(agent)}</strong>`:'Агент не назначен'}</span>
+      <span class="ochip os-${esc(o.status)}">${esc(OD.status[o.status]||o.status||'Статус не указан')}</span>
+    </span>
+  </button>`;
+}
 function vObjects(){
   const f=V.of,q=f.q.trim().toLowerCase(),OD=D.dict.obj;
   const inWork=s=>['draft','active','paused','deposit'].includes(s);
-  const list=D.objects.filter(o=>(!f.kind||o.kind===f.kind)&&(!f.offer||o.offer===f.offer)&&(f.status==='all'||(f.status==='work'?inWork(o.status):o.status===f.status))
-    &&(!f.resp||String(o.responsibleId||'')===f.resp)&&(!q||(o.title+' '+o.address+' '+o.metro+' '+o.developer+' '+o.cadastral+' '+(o.owners||[]).map(clName).join(' ')).toLowerCase().includes(q)));
-  let h=`<div class="toolbar"><label class="f grow"><span>Поиск</span><input id="of-q" value="${esc(f.q)}" placeholder="Название, адрес, метро, собственник, кадастровый №"></label>
+  const list=D.objects.filter(o=>(!f.kind||o.kind===f.kind)&&(!f.offer||objectOffer(o)===f.offer)&&(f.status==='all'||(f.status==='work'?inWork(o.status):o.status===f.status))
+    &&(!f.resp||String(o.responsibleId||'')===f.resp)&&(!q||(o.title+' '+o.address+' '+o.metro+' '+o.developer+' '+o.cadastral+' '+o.id+' '+(o.owners||[]).map(clName).join(' ')).toLowerCase().includes(q)));
+  let h=`<div class="toolbar"><label class="f grow"><span>Поиск</span><input id="of-q" value="${esc(f.q)}" placeholder="Название, адрес, метро, собственник, кадастровый №, ID"></label>
     <label class="f"><span>Статус</span><select id="of-status">${opt([['work','В работе (без срывов и реализованных)'],['all','Все'],...Object.entries(OD.status)],f.status)}</select></label>
     <label class="f"><span>Ответственный</span><select id="of-resp">${opt([['','Все'],...D.users.filter(u=>u.active).map(u=>[u.id,u.name])],f.resp)}</select></label>
     <label class="f"><span>Вид</span><select id="of-kind">${opt([['','Все'],...Object.entries(OD.kinds)],f.kind)}</select></label>
-    <label class="f"><span>Сделка</span><select id="of-offer">${opt([['','Все'],['sale','Продажа'],['rent','Аренда']],f.offer)}</select></label></div>`;
+    <label class="f"><span>Операция</span><select id="of-offer">${opt([['','Все'],['sale','Продажа'],['rent','Аренда']],f.offer)}</select></label></div>`;
   const cnt={};D.objects.forEach(o=>cnt[o.status]=(cnt[o.status]||0)+1);
-  h+=`<div class="stbar">${Object.entries(OD.status).map(([k,l])=>`<button class="ost os-${k}" data-ost="${k}" aria-pressed="${f.status===k}">${esc(l)} <b>${cnt[k]||0}</b></button>`).join('')}</div>`;
+  h+=`<div class="object-catalog-controls"><div class="stbar">${Object.entries(OD.status).map(([k,l])=>`<button class="ost os-${k}" data-ost="${k}" aria-pressed="${f.status===k}">${esc(l)} <b>${cnt[k]||0}</b></button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="Вид каталога">${[['tiles','Плитка'],['table','Таблица']].map(([key,label])=>
+      `<button type="button" id="object-view-${key}" data-object-view="${key}" aria-pressed="${f.view===key}">${label}</button>`).join('')}</div></div>`;
   if(!list.length)return h+`<div class="card empty">${D.objects.length?'По фильтру ничего нет.':'Объектов пока нет. Добавьте первый кнопкой «+ Объект».'}</div>`;
     // Группировка: сначала по типу сделки (продажа/аренда), внутри — по виду объекта.
   const GRP_ORDER = ['sale','rent'];
   const OFFER = {sale:'Продажа', rent:'Аренда'};
   const byOffer = {};
-  list.forEach(o => { const k = o.offer === 'rent' ? 'rent' : 'sale'; (byOffer[k] = byOffer[k] || []).push(o); });
+  list.forEach(o => { const k = objectOffer(o); (byOffer[k] = byOffer[k] || []).push(o); });
   const rowHtml = o => {
     const r=readiness(o),days=['active','deposit','paused'].includes(o.status)?Math.floor((Date.now()-(o.listedFrom?new Date(o.listedFrom+'T00:00:00').getTime():o.activeSince||Date.now()))/864e5):null,
       iq=(D.inq||{})[o.id],ppm=o.price&&o.area?Math.round(o.price/o.area):0,cw=contractWarn(o);
@@ -836,7 +885,7 @@ function vObjects(){
       .map(([k,label]) => ads[k]
         ? `<a class="ad-mini" href="${esc(ads[k])}" target="_blank" rel="noopener" data-ad-link title="Объявление на ${label}">${label}</a>`
         : `<span class="ad-mini off" title="Не размещено на ${label}">${label}</span>`).join('');
-    return `<tr class="click" data-open-object="${esc(o.id)}"><td><b>${esc(o.title||o.address)}</b><div class="muted" style="font-size:12px">${esc([o.kind?OD.kinds[o.kind]:'',o.title?o.address:'',o.metro?'м. '+o.metro:''].filter(Boolean).join(' · '))}</div><div class="ad-minis">${adLinks}</div>${cw?`<div class="neg" style="font-size:12px">${esc(cw)}</div>`:''}</td>
+    return `<tr class="click" data-open-object="${esc(o.id)}"><td><b>${esc(o.title||o.address)}</b><div class="muted" style="font-size:12px">${esc([o.kind?OD.kinds[o.kind]:'',o.title?o.address:'',o.metro?'м. '+o.metro:''].filter(Boolean).join(' · '))}</div><div class="object-id">${esc(objectIdentity(o))}</div><div class="ad-minis">${adLinks}</div>${cw?`<div class="neg" style="font-size:12px">${esc(cw)}</div>`:''}</td>
       <td><span class="ochip os-${o.status}">${esc(OD.status[o.status]||o.status)}</span></td><td>${esc(uName(o.responsibleId)||'—')}</td>
       <td class="r num">${(()=>{const h=o.priceHistory||[],st=h.length&&(h[0].price!=null?h[0].price:h[0].from);return st&&o.price&&+o.price<+st?`<span class="neg" title="Стартовая цена ${money(st)}">↓${Math.round((st-o.price)/st*100)}% </span>`:''})()}${money(o.price)}${ppm?`<div class="muted" style="font-size:11px">${NF.format(ppm)} ₽/м²</div>`:''}</td>
       <td class="r num">${o.area?NF.format(o.area)+' м²':''}</td>
@@ -854,13 +903,17 @@ function vObjects(){
       const grp = byKind[kind]; if (!grp || !grp.length) continue;
       grp.sort((a,b)=>(a.title||a.address||'').localeCompare(b.title||b.address||'','ru'));
       total += grp.length;
-      h += `<div class="grp">${esc(OD.kinds[kind])} · ${grp.length}</div>
-      <div class="tbl-wrap"><table class="obj-tbl"><colgroup><col><col style="width:128px"><col style="width:168px"><col style="width:150px"><col style="width:96px"><col style="width:126px"><col style="width:112px"><col style="width:136px"></colgroup><thead><tr><th>Объект</th><th>Статус</th><th>Ответственный</th><th class="r">Цена</th><th class="r">Площадь</th><th class="r">В экспозиции</th><th class="r">Обращения</th><th class="r">Готовность</th></tr></thead>
+      h += `<div class="grp">${esc(OD.kinds[kind])} · ${grp.length}</div>`;
+      if(f.view==='tiles'){
+        h += `<div class="object-grid">${grp.map(o=>objectTile(o,OD)).join('')}</div>`;
+        continue;
+      }
+      h += `<div class="tbl-wrap"><table class="obj-tbl"><colgroup><col><col style="width:128px"><col style="width:168px"><col style="width:150px"><col style="width:96px"><col style="width:126px"><col style="width:112px"><col style="width:136px"></colgroup><thead><tr><th>Объект</th><th>Статус</th><th>Ответственный</th><th class="r">Цена</th><th class="r">Площадь</th><th class="r">В экспозиции</th><th class="r">Обращения</th><th class="r">Готовность</th></tr></thead>
       <tbody>${grp.map(rowHtml).join('')}</tbody></table></div>`;
     }
     h += '</div>';
   }
-  h += `<p class="note">Объектов: ${total}. Готовность — заполнены ключевые поля и выполнены советы по продвижению; наведите на полоску, чтобы увидеть, чего не хватает.</p>`;
+  h += `<p class="note">Объектов: ${total}.${f.view==='table'?' Готовность — заполнены ключевые поля и выполнены советы по продвижению; наведите на полоску, чтобы увидеть, чего не хватает.':''}</p>`;
   return h}
 function contractWarn(o){if(!o.contractUntil||['sold','failed'].includes(o.status))return '';const d=Math.ceil((new Date(o.contractUntil+'T12:00:00')-Date.now())/864e5);
   return d<0?'Договор с собственником истёк '+dFmt(o.contractUntil):d<=14?'Договор с собственником истекает через '+d+' дн.':''}
@@ -1330,6 +1383,14 @@ app.addEventListener('click',e=>{
   const tv=e.target.closest('[data-task-view]');if(tv){V.tf.view=tv.dataset.taskView;try{localStorage.setItem('dg_task_view',V.tf.view)}catch(_){}render();return}
   const ds=e.target.closest('[data-dst]');if(ds){V.df.st=ds.dataset.dst;render();return}
   const cg=e.target.closest('[data-cgrp]');if(cg){V.cf.grp=cg.dataset.cgrp;render();return}
+  const ov=e.target.closest('[data-object-view]');
+  if(ov){
+    V.of.view=ov.dataset.objectView;
+    try{localStorage.setItem('dg_object_view',V.of.view)}catch(_){}
+    render();
+    document.getElementById(ov.id)?.focus();
+    return;
+  }
   const os=e.target.closest('[data-ost]');if(os){V.of.status=V.of.status===os.dataset.ost?'work':os.dataset.ost;render();return}
   if(e.target.closest('[data-qadd]')){qadd();return}
   const rb=e.target.closest('[data-remind]');if(rb){const c=cl(rb.dataset.remind);if(!c)return;const n=bdayIn(c);
@@ -1343,6 +1404,9 @@ app.addEventListener('click',e=>{
   else if(o.dataset.openObject)openObject(obj(o.dataset.openObject));else if(o.dataset.openDeal)openDeal(deal(o.dataset.openDeal));
   else if(o.dataset.openTask)openTask(D.tasks.find(x=>x.id===o.dataset.openTask));
 });
+app.addEventListener('error',e=>{
+  if(e.target.matches('.object-cover img'))e.target.remove();
+},true);
 app.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.retype&&t.value){const c=cl(t.dataset.retype);if(c)run('crmSaveClient',Object.assign({},c,{types:[t.value]})).then(()=>toast(c.name+' → '+(CP_TYPES.find(x=>x[0]===t.value)||[])[1])).catch(()=>{});return}
   if(t.dataset.done!=null){toggleDone(t.dataset.done,t.checked);return}

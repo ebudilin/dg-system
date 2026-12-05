@@ -46,6 +46,7 @@ function crmLoad(db, u) {
     inq: require('./inquiries').inquiryCounts(db),
     vnums: require('./prefs').vnumMap(db),
     files: require('./files').counts(db),
+    objectCovers: require('./files').objectCovers(db),
     newCalls: require('./novofon').newCount(db),
     lastContact: lastContacts(db),
     objContact: objContacts(db),

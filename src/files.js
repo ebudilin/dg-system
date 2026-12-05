@@ -127,4 +127,15 @@ function counts(db) {
   return out;
 }
 
-module.exports = { KINDS, DOC_TYPES, upload, serve, servePublic, objectFiles, counts, dir };
+function objectCovers(db) {
+  const rows = db.prepare(`
+    SELECT o.id AS object_id, f.id, f.has_thumb
+    FROM objects o JOIN files f ON f.id = (
+      SELECT id FROM files WHERE object_id = o.id AND kind = 'photo'
+      ORDER BY sort, created_at, id LIMIT 1
+    )
+  `).all();
+  return Object.fromEntries(rows.map(r => [r.object_id, { id: r.id, thumb: !!r.has_thumb }]));
+}
+
+module.exports = { KINDS, DOC_TYPES, upload, serve, servePublic, objectFiles, counts, objectCovers, dir };
