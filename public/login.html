@@ -31,7 +31,7 @@ button{width:100%;font:600 14px Inter,sans-serif;border:1px solid var(--accent);
 const f=document.getElementById('f'),err=document.getElementById('err'),b=document.getElementById('b');
 f.addEventListener('submit',async e=>{e.preventDefault();err.hidden=true;b.disabled=true;
   try{const r=await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({login:f.login.value,password:f.password.value})});
-    const d=await r.json().catch(()=>({}));if(r.ok){location.href='/';return}
+    const d=await r.json().catch(()=>({}));if(r.ok){location.href='/'+location.hash;return}
     err.textContent=d.error||'Не удалось войти.';err.hidden=false}
   catch(_){err.textContent='Нет связи с сервером.';err.hidden=false}b.disabled=false});
 </script>
