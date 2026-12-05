@@ -529,19 +529,10 @@ a.call-open{color:var(--accent);text-decoration:underline dotted;text-underline-
 .keycheck.none{background:var(--sunk);color:var(--muted)}
 .keycheck .grow{flex:1}
 
-/* ===== карточка объекта: полноэкранный режим и рекомендации ===== */
-#object-page{padding-top:16px}
-#object-page>.object-page-back{display:inline-block;margin-bottom:12px}
-#object-page>.dlg{padding:clamp(12px,2.5vw,24px);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg)}
-#object-page .ohead h1{font-size:clamp(20px,3vw,30px);margin:0;overflow-wrap:anywhere}
+/* Страница объекта */
 .rec-box{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:14px;margin-bottom:12px}
 .rec-box h3{margin:0 0 6px}
 .rec-box .tips{margin-top:4px}
-/* кнопки режима */
-.ohead-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.ohead-r button{padding:6px 11px;font-size:13px}
-@media (max-width:700px){.ohead-r{width:100%}.ohead-r button{flex:1 1 auto}}
-
 /* заметная кнопка Яндекс.Диска в футере */
 .site-foot .foot-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .disk-btn{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#1B1B1B;
@@ -576,24 +567,104 @@ button.object-tile:hover{border-color:var(--accent);box-shadow:var(--sh)}
 .object-tile-agent{display:grid;gap:2px}
 .object-tile-phone{color:var(--muted);font-variant-numeric:tabular-nums}
 .object-id{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
-.object-overview{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(14px,3vw,26px);align-items:start}
-.object-overview-photo{display:grid;place-items:center;position:relative;overflow:hidden;aspect-ratio:16/10;border-radius:var(--r-lg);background:var(--sunk);color:var(--muted)}
-.object-overview-photo img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
-.object-overview-price{margin:0;font-size:clamp(23px,4vw,36px);line-height:1.2}
-.object-overview-price small{font-size:.55em;color:var(--muted)}
-.object-overview dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:14px 0 0}
-.object-overview dt{font-size:12px;color:var(--muted)}
-.object-overview dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
-.object-work-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin:16px 0}
-.object-work-summary .card{padding:12px}
-.object-work-summary h3{margin:0 0 6px}
-.object-work-summary p{margin:0 0 4px;overflow-wrap:anywhere}
+#object-page{
+  --object-accent:#224fb9;
+  --object-accent-ink:#fff;
+  --object-muted:#445774;
+  --object-border:#c9d4e5;
+  --object-tint:#edf3ff;
+  padding-top:22px;
+  font-size:16px;
+  line-height:1.55;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) #object-page{--object-accent:#a8c4ff;--object-accent-ink:#111f39;--object-muted:#b0bfd8;--object-border:#475874;--object-tint:#1d304f}
+}
+:root[data-theme="dark"] #object-page{--object-accent:#a8c4ff;--object-accent-ink:#111f39;--object-muted:#b0bfd8;--object-border:#475874;--object-tint:#1d304f}
+#object-page>.object-page-back{display:inline-block;margin-bottom:10px;font-size:15px}
+#object-page>.dlg{gap:20px;padding:clamp(16px,3vw,32px);background:var(--surface);border:1px solid var(--object-border);border-radius:20px;box-shadow:var(--sh-sm)}
+#object-page .ohead{gap:14px 22px;align-items:center}
+#object-page .ohead h1{font-size:clamp(26px,3.8vw,42px);line-height:1.12;letter-spacing:-.032em;margin:0;overflow-wrap:anywhere}
+#object-page .ohead-r{display:flex;flex-flow:row wrap;align-items:center;gap:8px;min-width:0}
+#object-page .object-heading{display:grid;gap:9px;min-width:0}
+#object-page .object-heading-meta{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;font-size:15px;color:var(--object-muted)}
+#object-page .object-heading-meta .ochip{font-size:14px;padding:4px 10px}
+#object-page .object-offer-badge{font-size:14px;border:1px solid var(--object-border)}
+#object-page .object-max-chat,#object-page .ohead-r button{min-height:44px;padding:9px 14px;font-size:15px;border-radius:9px}
+#object-page .object-max-chat{align-items:center;color:var(--object-accent);border-color:var(--object-border)}
+#object-page button.primary{background:var(--object-accent);color:var(--object-accent-ink);border-color:var(--object-accent)}
+#object-page button.primary:hover{box-shadow:0 0 0 3px var(--object-tint)}
+#object-page :is(a,button,input,textarea,select):focus-visible{outline:2px solid var(--object-accent);outline-offset:3px}
+#object-page .lnk{color:var(--object-accent)}
+#object-page .otabs{gap:6px;flex-wrap:wrap;overflow:visible;padding:0 0 10px;border-bottom:1px solid var(--object-border)}
+#object-page .otabs button{font-size:15px;font-weight:650;min-height:42px;padding:8px 12px;border:1px solid transparent;border-radius:9px;color:var(--object-muted)}
+#object-page .otabs button[aria-selected="true"]{background:var(--object-tint);border-color:var(--object-border);color:var(--object-accent)}
+#object-page .otabs button:not(:disabled):hover{background:var(--object-tint)}
+#object-page .pane{min-width:0}
+#object-page .pane h3{font-size:19px;line-height:1.3;text-transform:none;letter-spacing:0;color:var(--ink);font-weight:750;margin:0 0 10px}
+#object-page .pane .note{font-size:14px;color:var(--object-muted)}
+#object-page .pane .muted{color:var(--object-muted)}
+#object-page .fg,#object-page .fg3{gap:16px}
+#object-page label.f{gap:6px;font-size:15px;font-weight:600;color:var(--ink)}
+#object-page label.f>span{letter-spacing:0}
+#object-page :is(input:not([type=checkbox],[type=radio]),select,textarea){min-height:44px;font-size:16px;padding:10px 12px;border-color:var(--object-border);border-radius:9px;font-weight:450}
+#object-page select{
+  appearance:none;
+  -webkit-appearance:none;
+  padding-right:34px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--object-muted) 50%),linear-gradient(135deg,var(--object-muted) 50%,transparent 50%);
+  background-repeat:no-repeat;
+  background-position:right 16px center,right 11px center;
+  background-size:5px 5px;
+}
+#object-page input[type=checkbox]{accent-color:var(--object-accent)}
+#object-page textarea{line-height:1.55;resize:vertical}
+#object-page input[readonly],#object-page textarea[readonly],#object-page select:disabled{background-color:var(--sunk);color:var(--ink)}
+#object-page .pane button:not(.object-gallery-thumb),#object-page .acts button{font-size:15px;min-height:40px}
+#object-page .pane .tbl-wrap table{font-size:14px}
+#object-page .pane .tbl-wrap th{font-size:13px;text-transform:none;letter-spacing:0}
+#object-page .pane .tbl-wrap input,#object-page .pane .tbl-wrap select{min-width:90px}
+#object-page .acts{border-top:1px solid var(--object-border);padding-top:16px}
+.object-overview{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(290px,1fr);gap:clamp(16px,3vw,28px);align-items:start}
+.object-overview-gallery{min-width:0}
+.object-overview-photo{display:grid;place-items:center;position:relative;overflow:hidden;aspect-ratio:16/10;border-radius:16px;background:var(--sunk);color:var(--object-muted)}
+.object-overview-photo img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+.object-gallery-strip{display:flex;gap:7px;overflow-x:auto;padding:7px 3px 4px;scroll-padding:3px}
+.object-gallery-thumb{display:grid;place-items:center;position:relative;flex:0 0 76px;height:53px;padding:0;border:2px solid transparent;background:var(--sunk);border-radius:8px;overflow:hidden}
+.object-gallery-thumb[aria-pressed="true"]{border-color:var(--object-accent)}
+.object-gallery-thumb img{width:100%;height:100%;min-height:0;object-fit:cover}
+.object-gallery-thumb[data-gallery-kind=plan] img{object-fit:contain}
+.object-gallery-plan-label{position:absolute;bottom:2px;inset-inline:2px;padding:1px;font-size:10px;background:var(--surface);color:var(--ink);line-height:1.3;border-radius:3px}
+.object-price-panel{padding:clamp(16px,2.1vw,24px);border:1px solid var(--object-border);border-radius:16px;background:var(--object-tint)}
+.object-overview-price{margin:0;font-size:clamp(28px,4vw,48px);line-height:1.12;letter-spacing:-.035em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.object-overview-price small{font-size:.52em;font-weight:650;color:var(--object-muted);letter-spacing:0}
+.object-overview-address{margin:12px 0 0;font-size:17px;font-weight:650;overflow-wrap:anywhere}
+.object-overview-address .muted{font-size:15px;font-weight:450}
+.object-overview dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--object-border)}
+.object-overview dt{font-size:14px;color:var(--object-muted)}
+.object-overview dd{margin:2px 0 0;font-weight:700;overflow-wrap:anywhere}
+.object-work-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0}
+#object-page .object-work-summary .card{padding:16px;border-color:var(--object-border);background:var(--surface)}
+#object-page .object-work-summary .card:first-child{background:var(--object-tint)}
+.object-work-summary p{margin:0 0 6px;overflow-wrap:anywhere}
+#object-page .object-work-summary button.ghost{padding:4px 0;color:var(--object-accent);white-space:normal;text-align:left;border:0;text-decoration:underline;text-underline-offset:3px}
+.object-work-summary .object-next-task{font-weight:700}
 .object-publication-status{display:grid;gap:4px;margin:0 0 12px}
-#object-handoff{margin:12px 0}
-.object-overview-description{white-space:pre-wrap;overflow-wrap:anywhere}
-.object-overview-details{margin-top:16px}
-.object-overview-details>summary{cursor:pointer;font-weight:600;margin-bottom:12px}
-@media(max-width:640px){.object-overview{grid-template-columns:1fr}}
+#object-handoff{margin:14px 0;align-items:end;flex-wrap:wrap}
+.object-overview-description{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px}
+.object-overview-details{margin-top:20px}
+.object-overview-details>summary{cursor:pointer;font-size:17px;font-weight:700;margin-bottom:12px}
+@media(max-width:850px){
+  .object-overview{grid-template-columns:minmax(0,1.3fr) minmax(230px,1fr)}
+  .object-work-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:630px){
+  .object-overview,.object-work-summary{grid-template-columns:minmax(0,1fr)}
+  .object-price-panel{grid-row:1}
+  #object-page .otabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:8px}
+  #object-page .otabs button{flex:none}
+  #object-page .fg3{grid-template-columns:minmax(0,1fr)}
+}
 </style></head>
 <body>
 <header class="top">
@@ -1128,7 +1199,7 @@ function drawClient(){const x=dlgCtx.o,c=dlgCtx.orig;
   form.innerHTML=`<h2>${c?esc(c.name):'Новый клиент'}</h2>${c?`<div class="dlg2"><div style="display:flex;flex-direction:column;gap:12px">${fields}</div>${sidePanel({clientId:c.id})}</div>`:fields}${acts(!!c)}`}
 
 /* объект */
-const OBJ_PANES=[['main','Объект'],['own','Собственники и документы'],['work','Условия и оценка'],['files','Материалы'],['access','Доступ к объекту'],['adlinks','Объявления'],['ads','Выгрузка на ЦИАН'],['inq','Обращения'],['hist','Задачи и рекомендации']];
+const OBJ_PANES=[['main','Объект'],['own','Собственники и документы'],['work','Условия и оценка'],['files','Материалы'],['access','Доступ'],['adlinks','Объявления'],['ads','Фид ЦИАН'],['inq','Обращения'],['hist','Задачи']];
 function openObject(o,pane){
   if(!o&&!can())return;
   const hash=objectHash(o);
@@ -1219,28 +1290,42 @@ function adsLinksPane(x, o){
   </div>`;
 }
 
-function objectOverview(x, OD){
-  const cover=D.objectCovers?.[x.id];
-  const photo=cover?'/files/'+encodeURIComponent(cover.id):'';
+function objectGallery(c){
+  const files=(c.files||[]).filter(f=>f.kind==='photo'||f.kind==='plan');
+  const cover=D.objectCovers?.[c.o.id];
+  const photo=files.find(f=>f.id===c.galleryId)||files.find(f=>f.kind==='photo')||files[0]||cover;
+  if(!photo)return '<div class="object-overview-photo">Нет фотографий</div>';
+  const url='/files/'+encodeURIComponent(photo.id);
+  return `<a class="object-overview-photo" href="${url}" target="_blank" rel="noopener" aria-label="Открыть файл в полном размере">
+    <img src="${url}" alt="${photo.kind==='plan'?'Планировка объекта':'Фото объекта'}">
+  </a>
+  ${files.length>1?`<div class="object-gallery-strip" role="group" aria-label="Фотографии и планировки">${files.map((f,i)=>{
+    const preview='/files/'+encodeURIComponent(f.id)+(f.thumb?'/thumb':'');
+    const plan=f.kind==='plan';
+    return `<button type="button" class="object-gallery-thumb" data-gallery-file="${esc(f.id)}" data-gallery-kind="${esc(f.kind)}" aria-pressed="${f.id===photo.id}" aria-label="${plan?'Планировка':'Фото '+(i+1)}">
+      <img src="${preview}" loading="lazy" decoding="async" alt="">${plan?'<span class="object-gallery-plan-label">План</span>':''}
+    </button>`;
+  }).join('')}</div>`:''}`;
+}
+function objectOverview(c,OD){
+  const x=c.o;
   const price=money(x.price);
   const fields=[
     ['Тип недвижимости',OD.kinds[x.kind]],
-    ['Операция',objectOffer(x)==='rent'?'Аренда':'Продажа'],
     ['Площадь',x.area>0?NF.format(x.area)+' м²':''],
     ['Комнаты',x.rooms==='studio'?'Студия':x.rooms],
     ['Этаж',x.floor!==''&&x.floor!=null?[x.floor,x.floors].filter(v=>v!==''&&v!=null).join(' / '):''],
+    ['Цена за м²',x.price>0&&x.area>0?money(x.price/x.area):''],
     ['Ответственный агент',uName(x.responsibleId)||'Не назначен']
   ].filter(([,value])=>value!==''&&value!=null);
   return `<section class="object-overview">
-    ${photo?`<a class="object-overview-photo" href="${photo}" target="_blank" rel="noopener" aria-label="Открыть главное фото"><span>Главное фото</span><img src="${photo}${cover.thumb?'/thumb':''}" alt=""></a>`
-      :'<div class="object-overview-photo">Нет фотографий</div>'}
-    <div>
+    <div class="object-overview-gallery" id="object-overview-gallery">${objectGallery(c)}</div>
+    <div class="object-price-panel">
       <p class="object-overview-price"><strong>${price||'Цена не указана'}</strong>${price&&objectOffer(x)==='rent'?' <small>/ мес.</small>':''}</p>
-      <p>${esc(x.address||'Адрес не указан')}${x.metro?`<br><span class="muted">м. ${esc(x.metro)}</span>`:''}</p>
+      <p class="object-overview-address">${esc(x.address||'Адрес не указан')}${x.metro?`<br><span class="muted">м. ${esc(x.metro)}</span>`:''}</p>
       <dl>${fields.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
     </div>
-  </section>
-  ${x.description?`<h3 style="margin-top:16px">Описание</h3><p class="object-overview-description">${esc(x.description)}</p>`:''}`;
+  </section>`;
 }
 
 const isApartmentSale=o=>o.kind==='flat'&&objectOffer(o)==='sale';
@@ -1335,7 +1420,7 @@ function objectWorkSummary(c){
   const inquiries=(D.inq||{})[o.id]?.n||0;
   return `<div class="object-work-summary">
     <section class="card"><h3>Следующее действие</h3>
-      <p>${t?`<button type="button" class="ghost" data-open-task="${esc(t.id)}">${esc(t.title)}</button> ${esc(dueLbl(t))}`:'Открытых задач нет'}</p>
+      <p>${t?`<button type="button" class="ghost object-next-task" data-open-task="${esc(t.id)}">${esc(t.title)}</button> ${esc(dueLbl(t))}`:'Открытых задач нет'}</p>
       <button type="button" class="ghost" data-pane-btn="inq">Обращения · ${inquiries}</button>
     </section>
     <section class="card"><h3>Объявления</h3>${objectListings(o)}
@@ -1369,20 +1454,27 @@ function drawObject(){const c=dlgCtx,x=c.o,o=c.orig,OD=D.dict.obj,res=['flat','h
       ${tk?`<a class="lnk" data-open-task="${esc(tk.id)}">${tk.done?'задача выполнена':'задача: '+esc(uName(tk.assigneeId))+(tk.due?', '+esc(dueLbl(tk)):'')}</a>`:o&&can()&&!done?`<button type="button" data-tip-task="${esc(t.key)}">В задачу</button>`:''}
       ${can()&&!tk?`<button type="button" class="ghost" data-tip-del="${esc(t.key)}" title="Убрать совет">✕</button>`:''}</div>`}).join('');
   const descLen=(x.description||'').length;
-  form.innerHTML=`<div class="ohead"><div><h1 id="object-page-heading" tabindex="-1">${o?esc(objName(o)):'Новый объект'}</h1>
-      <div class="muted" style="font-size:12px">${esc([OD.kinds[x.kind],x.offer==='rent'?'аренда':'продажа',ppm?NF.format(ppm)+' ₽/м²':'',days!=null?'в экспозиции '+days+' дн.':'',(D.inq||{})[x.id]?'обращений: '+D.inq[x.id].n:''].filter(Boolean).join(' · '))}</div></div>
+  form.innerHTML=`<header class="ohead"><div class="object-heading">
+      <h1 id="object-page-heading" tabindex="-1">${o?esc(objName(o)):'Новый объект'}</h1>
+      <div class="object-heading-meta">
+        ${objectOfferBadge(x)}
+        ${viewing?`<span class="ochip os-${esc(x.status)}">${esc(OD.status[x.status]||x.status||'Статус не указан')}</span>`:''}
+        ${days!=null?`<span>В экспозиции ${days} дн.</span>`:''}
+      </div>
+    </div>
     <div class="ohead-r">
       ${objectMaxChatLink(o?.maxChatUrl)}
-      ${viewing&&can()?'<button type="button" class="primary" data-mode-edit>Редактировать</button>'
-        :editing&&o?'<button type="button" data-mode-view>К просмотру</button>':''}
-      ${viewing?`<span class="ochip os-${esc(x.status)}">${esc(OD.status[x.status]||x.status||'Статус не указан')}</span>`
-        :`<select name="status" class="ostsel os-${esc(x.status)}" aria-label="Статус">${opt(Object.entries(OD.status),x.status)}</select>`}
-      <div class="ready" title="Не хватает: ${esc(r.miss.join(', ')||'ничего')}"><div class="meter"><i style="width:${r.p}%"></i></div><span>Готовность ${r.p}%</span></div></div></div>
+      ${viewing&&can()?'<button type="button" class="primary" data-mode-edit>Редактировать</button>':''}
+      ${editing?`
+        <label class="f"><span>Статус</span><select name="status" class="ostsel os-${esc(x.status)}">${opt(Object.entries(OD.status),x.status)}</select></label>
+        ${o?'<button type="button" data-mode-view>К просмотру</button>':''}
+        <button type="submit" class="primary">Сохранить</button>`:''}
+    </div></header>
     ${cw?`<div class="banner" style="margin:0">${esc(cw)}</div>`:''}
     <div class="otabs" role="tablist">${OBJ_PANES.filter(([k])=>k!=='work'||apartmentSale).map(([k,l])=>`<button type="button" role="tab" data-pane-btn="${k}" aria-selected="${pane===k}" ${!o&&['inq','hist','files','ads'].includes(k)?'disabled title="Сначала сохраните объект"':''}>${l}</button>`).join('')}</div>
     ${P('access',accessPane(x,o))}
     ${apartmentSale?P('work',objectWorkPane(x,editing)):''}
-    ${P('main',`${viewing?`${objectOverview(x,OD)}${apartmentSale&&o?objectWorkSummary(c):''}<details class="object-overview-details"><summary>Подробные сведения и история цены</summary>`:''}<div class="fg3">
+    ${P('main',`${viewing?`${objectOverview(c,OD)}${apartmentSale&&o?objectWorkSummary(c):''}${x.description?`<h3>Описание</h3><p class="object-overview-description">${esc(x.description)}</p>`:''}<details class="object-overview-details"><summary>Подробные сведения и история цены</summary>`:''}<div class="fg3">
       <label class="f span2"><span>Название</span><input name="title" value="${esc(x.title)}" placeholder="2-к квартира, 64 м², ЖК …"></label>
       <label class="f"><span>Ответственный</span><select name="responsibleId">${opt([['','— не назначен —'],...D.users.filter(u=>u.active||u.id===x.responsibleId).map(u=>[u.id,u.name])],x.responsibleId)}</select></label>
       <label class="f span2"><span>Адрес</span><input name="address" value="${esc(x.address)}"></label>
@@ -1526,6 +1618,22 @@ form.addEventListener('click',async e=>{const c=dlgCtx;if(!c||c.kind!=='object')
   if(b.hasAttribute('data-keys-check')){if(!c.orig)return toast('Сначала сохраните объект.');
     const where=(c.o.access&&c.o.access.keysAt)||'';
     try{const r=await api('keysVerified',c.orig.id,where);apply(r);c.orig=obj(c.orig.id);c.o=JSON.parse(JSON.stringify(c.orig));c.draw();toast('Ключи отмечены как проверенные. Ответственный уведомлён.')}catch(err){toast(err.message)}return}
+  if(b.dataset.galleryFile){
+    const file=c.files?.find(f=>f.id===b.dataset.galleryFile&&(f.kind==='photo'||f.kind==='plan'));
+    const gallery=$('#object-overview-gallery');
+    if(!file||!gallery)return;
+    c.galleryId=file.id;
+    const url='/files/'+encodeURIComponent(file.id);
+    const full=gallery.querySelector('.object-overview-photo');
+    const image=full.querySelector('img');
+    full.href=url;
+    image.src=url;
+    image.alt=file.kind==='plan'?'Планировка объекта':'Фото объекта';
+    for(const thumb of gallery.querySelectorAll('[data-gallery-file]')){
+      thumb.setAttribute('aria-pressed',String(thumb===b));
+    }
+    return;
+  }
   if(b.matches('[data-analog-add],[data-analog-delete]')){
     if(c.mode!=='edit'||!can())return;
     readObjForm();
@@ -1913,6 +2021,8 @@ function refreshObjectFiles(c){
   if(dlgCtx!==c)return;
   const box=$('#files-box');
   if(box)box.innerHTML=filesHtml();
+  const gallery=$('#object-overview-gallery');
+  if(gallery)gallery.innerHTML=objectGallery(c);
   const status=$('#object-material-status');
   if(status)status.innerHTML=objectMaterialStatus(c.files);
 }
