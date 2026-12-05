@@ -561,7 +561,9 @@ button.object-tile:hover{border-color:var(--accent);box-shadow:var(--sh)}
 .object-tile-price small{font-size:.65em;font-weight:600;color:var(--muted)}
 .object-tile-specs{font-size:14px;font-weight:600}
 .object-tile-address{color:var(--muted);font-size:13px}
-.object-tile-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:9px 16px;background:var(--sunk);border-top:1px solid var(--line);font-size:12px;overflow-wrap:anywhere}
+.object-tile-footer{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:6px 12px;padding:9px 16px;background:var(--sunk);border-top:1px solid var(--line);font-size:12px;overflow-wrap:anywhere}
+.object-tile-agent{display:grid;gap:2px}
+.object-tile-phone{color:var(--muted);font-variant-numeric:tabular-nums}
 .object-id{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
 </style></head>
 <body>
@@ -830,29 +832,31 @@ function objectIdentity(o){
   return [o.rooms==='studio'?'Студия':o.rooms?o.rooms+' комн.':'',o.floor!==''&&o.floor!=null?'Этаж '+o.floor:'',o.cadastral?'Кад. № '+o.cadastral:'','ID '+o.id]
     .filter(Boolean).join(' · ');
 }
-function objectTile(o, OD){
+function objectTile(o, OD, agentPhones){
   const cover=D.objectCovers?.[o.id];
   const image=cover?'<img loading="lazy" decoding="async" src="/files/'+encodeURIComponent(cover.id)+(cover.thumb?'/thumb':'')+'" alt="">':'';
   const rooms=o.rooms==='studio'?'Студия':o.rooms?o.rooms+' комн.':'';
   const floor=o.floor!==''&&o.floor!=null?(o.floors?o.floor+'/'+o.floors:o.floor)+' этаж':'';
   const kind=OD.kinds[o.kind]||'Другое';
-  const specs=[kind,rooms,o.area>0?NF.format(o.area)+' м²':'',floor].filter(Boolean).join(' · ');
+  const flat=o.kind==='flat';
+  const type=flat&&rooms?(o.rooms==='studio'?'Студия':o.rooms+'-ком.кв.'):kind;
+  const specs=[type,flat?'':rooms,o.area>0?NF.format(o.area)+' м²':'',floor].filter(Boolean).join(' · ');
   const price=money(o.price);
-  const title=o.title?.trim();
-  const showTitle=title&&title!==o.address?.trim()&&title.toLowerCase()!==kind.toLowerCase();
   const agent=uName(o.responsibleId);
+  const phone=agentPhones.get(String(o.responsibleId));
   return `<button type="button" class="object-tile" data-open-object="${esc(o.id)}">
     <span class="object-cover" aria-hidden="true"><span>Нет фото</span>${image}</span>
     <span class="object-tile-body">
       <strong class="object-tile-price">${price||'Цена не указана'}${price&&objectOffer(o)==='rent'?' <small>/ мес.</small>':''}</strong>
       <span class="object-tile-specs">${esc(specs)}</span>
-      ${showTitle?`<span>${esc(title)}</span>`:''}
       ${o.metro?`<span>м. ${esc(o.metro)}</span>`:''}
       <span class="object-tile-address">${esc(o.address||'Адрес не указан')}</span>
-      <span class="object-id">${o.cadastral?'Кад. № '+esc(o.cadastral)+' · ':''}ID ${esc(o.id)}</span>
     </span>
     <span class="object-tile-footer">
-      <span>${agent?`Агент · <strong>${esc(agent)}</strong>`:'Агент не назначен'}</span>
+      <span class="object-tile-agent">
+        <span>${agent?`Агент · <strong>${esc(agent)}</strong>`:'Агент не назначен'}</span>
+        ${agent&&phone?`<span class="object-tile-phone">${esc(ph(phone))}</span>`:''}
+      </span>
       <span class="ochip os-${esc(o.status)}">${esc(OD.status[o.status]||o.status||'Статус не указан')}</span>
     </span>
   </button>`;
@@ -873,6 +877,13 @@ function vObjects(){
       `<button type="button" id="object-view-${key}" data-object-view="${key}" aria-pressed="${f.view===key}">${label}</button>`).join('')}</div></div>`;
   if(!list.length)return h+`<div class="card empty">${D.objects.length?'По фильтру ничего нет.':'Объектов пока нет. Добавьте первый кнопкой «+ Объект».'}</div>`;
     // Группировка: сначала по типу сделки (продажа/аренда), внутри — по виду объекта.
+  const agentPhones=new Map();
+  if(f.view==='tiles'){
+    for(const [number,userId] of Object.entries(D.vnums||{})){
+      const key=String(userId);
+      if(/^7\d{10}$/.test(number)&&!agentPhones.has(key))agentPhones.set(key,number);
+    }
+  }
   const GRP_ORDER = ['sale','rent'];
   const OFFER = {sale:'Продажа', rent:'Аренда'};
   const byOffer = {};
@@ -905,7 +916,7 @@ function vObjects(){
       total += grp.length;
       h += `<div class="grp">${esc(OD.kinds[kind])} · ${grp.length}</div>`;
       if(f.view==='tiles'){
-        h += `<div class="object-grid">${grp.map(o=>objectTile(o,OD)).join('')}</div>`;
+        h += `<div class="object-grid">${grp.map(o=>objectTile(o,OD,agentPhones)).join('')}</div>`;
         continue;
       }
       h += `<div class="tbl-wrap"><table class="obj-tbl"><colgroup><col><col style="width:128px"><col style="width:168px"><col style="width:150px"><col style="width:96px"><col style="width:126px"><col style="width:112px"><col style="width:136px"></colgroup><thead><tr><th>Объект</th><th>Статус</th><th>Ответственный</th><th class="r">Цена</th><th class="r">Площадь</th><th class="r">В экспозиции</th><th class="r">Обращения</th><th class="r">Готовность</th></tr></thead>
