@@ -159,6 +159,17 @@ body.ro [data-need-w]{display:none!important}
 .trow .due.late{color:var(--neg);font-weight:600}
 .grp{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600;margin:16px 0 6px}
 .box{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.client-card,.client-inquiry-list{display:grid;min-width:0;gap:12px}
+.client-inquiry{display:grid;min-width:0;gap:8px;padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.client-inquiry:first-child{border-top:0;padding-top:0}
+.client-inquiry:last-child{padding-bottom:0}
+.client-inquiry-title{font-weight:700}
+.client-inquiry-meta,.client-inquiry-source{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.client-inquiry-source input{flex:1 1 11rem;min-width:0;width:auto}
+.client-card .addnote .r{flex-wrap:wrap}
+.client-card .addnote .r input,.client-card .addnote .r select{min-width:0;max-width:100%}
+.client-card .feed{overflow-wrap:anywhere}
+@media(max-width:520px){.client-card>.fg{grid-template-columns:minmax(0,1fr)}}
 dialog.wide{width:min(860px,calc(100vw - 24px))}
 .dlg2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
 @media (max-width:760px){.dlg2{grid-template-columns:minmax(0,1fr)}}
@@ -1404,16 +1415,19 @@ async function loadClientInquiries(ctx){
 function clientInquiriesHtml(inquiries){
   if(!inquiries)return '<p class="muted">Загружаю обращения…</p>';
   if(!inquiries.length)return '<p class="muted">Обращений по объектам пока нет.</p>';
-  return `<div class="tbl-wrap"><table><thead><tr><th>Объект</th><th>Когда</th><th>Источник</th><th></th></tr></thead><tbody>
+  return `<div class="client-inquiry-list">
     ${inquiries.map(q=>{
       const o=obj(q.objectId);
-      return `<tr><td>${o?`<button type="button" class="ghost" data-open-object="${esc(o.id)}" data-object-pane="inq">${esc(objName(o))}</button>`:'Объект не найден'}</td>
-        <td>${esc(dtFmt(q.at))}</td><td>${can()?`<div class="r2">
-          <input data-inquiry-source maxlength="100" aria-label="Источник обращения" list="client-inquiry-channels" value="${esc(q.channel)}" placeholder="Не указан">
+      return `<article class="client-inquiry">
+        <div class="client-inquiry-title">${o?`<a class="lnk" data-open-object="${esc(o.id)}" data-object-pane="inq">${esc(objName(o))}</a>`:'Объект не найден'}</div>
+        <div class="client-inquiry-meta">${stChip(q)}<time>${esc(dtFmt(q.lastContactAt||q.at))}</time>
+          <button type="button" class="ghost" data-client-inquiry="${esc(q.id)}">Обращение</button></div>
+        ${can()?`<div class="client-inquiry-source">
+          <label for="client-source-${esc(q.id)}">Источник</label>
+          <input id="client-source-${esc(q.id)}" data-inquiry-source maxlength="100" list="client-inquiry-channels" value="${esc(q.channel)}" placeholder="Не указан">
           <button type="button" data-save-inquiry-source="${esc(q.id)}">Сохранить</button>
-        </div>`:esc(q.channel||'Не указан')}</td>
-        <td><button type="button" class="ghost" data-client-inquiry="${esc(q.id)}">Обращение</button></td></tr>`;
-    }).join('')}</tbody></table></div>
+        </div>`:`<div>Источник · ${esc(q.channel||'Не указан')}</div>`}</article>`;
+    }).join('')}</div>
     ${can()?`<datalist id="client-inquiry-channels">${D.dict.obj.inqChannels.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>`:''}`;
 }
 
@@ -1423,7 +1437,7 @@ form.addEventListener('click',async e=>{
   const inquiry=ctx.inquiries?.find(q=>q.id===(b.dataset.clientInquiry||b.dataset.saveInquirySource));
   if(!inquiry)return;
   if(b.dataset.saveInquirySource){
-    const input=b.closest('td').querySelector('[data-inquiry-source]');
+    const input=b.closest('.client-inquiry-source').querySelector('[data-inquiry-source]');
     b.disabled=true;
     try{
       const saved=await api('saveClientInquirySource',ctx.orig.id,inquiry.id,input.value);
@@ -1452,7 +1466,7 @@ function drawClient(){const x=dlgCtx.o,c=dlgCtx.orig;
       ${os.map(o=>`<a data-open-object="${esc(o.id)}">Объект: ${esc(objName(o))}</a>`).join('')}
       ${can()?`<a data-new-lead-for="${esc(c.id)}">+ Новая заявка для этого клиента</a>`:''}</div>`:''}`;
   const inquiries=c?`<section class="card"><h3>Обращения по объектам</h3><div id="client-inquiries">${clientInquiriesHtml(dlgCtx.inquiries)}</div></section>`:'';
-  form.innerHTML=`<h2>${c?esc(c.name):'Новый клиент'}</h2>${c?`<div class="dlg2"><div style="display:flex;flex-direction:column;gap:12px">${fields}${inquiries}</div>${sidePanel({clientId:c.id})}</div>${cardDiscussion('client',c.id)}`:fields}${acts(!!c)}`}
+  form.innerHTML=`<h2>${c?esc(c.name):'Новый клиент'}</h2>${c?`<div class="client-card">${fields}${inquiries}${sidePanel({clientId:c.id})}${cardDiscussion('client',c.id)}</div>`:fields}${acts(!!c)}`}
 
 /* объект */
 const OBJECT_EDIT_STEPS=[['location','Расположение'],['parameters','Параметры'],['features','Особенности'],['description','Описание'],['price','Цена и условия']];
@@ -2684,6 +2698,10 @@ function drawInq(){const c=dlgCtx,x=c.o,q=c.orig,OD=D.dict.obj,o=obj(x.objectId)
       <div class="fg">${ld?`<div class="f full"><span style="font-size:12px;color:var(--muted)">Услуги подбора</span><a class="lnk" data-iq-lead-open="${esc(ld.id)}">Заявка на подбор: ${esc(D.dict.stages[ld.stage])} · ${esc(uName(ld.ownerId)||'')}</a></div>`:
         `<label class="f"><span>Услуги подбора</span><select name="svc">${opt(Object.entries(OD.inqSvc).filter(([k])=>k!=='lead'),x.svc)}</select></label>${q&&can()?'<div class="f" style="justify-content:flex-end"><button type="button" data-iq-tolead>Создать заявку на подбор</button></div>':''}`}</div>`}
     <div id="iq-calls">${q?inqCallsHtml(q.calls):''}</div>
+    ${q?.previous?.length?`<details class="card"><summary>Предыдущие записи · ${q.previous.length}</summary>
+      ${q.previous.map(entry=>`<div class="fi"><div class="h"><span>${stChip(entry)}</span><time>${esc(dtFmt(entry.at))}</time></div>
+        ${entry.channel?`<div class="muted">${esc(entry.channel)}</div>`:''}
+        ${entry.result||entry.note?`<div class="tx">${esc(entry.result||entry.note)}</div>`:''}</div>`).join('')}</details>`:''}
     ${q?`<p class="note" style="margin:0">Создано ${dtFmt(q.at)}${q.userName?' · '+esc(q.userName):''}</p>`:''}
     <datalist id="iq-ch">${OD.inqChannels.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
     <div class="acts"><div>${q&&can()?`<button type="button" class="danger" data-iq-del>${c.confirmDel?'Точно удалить?':'Удалить'}</button>`:''}</div>
@@ -2720,9 +2738,9 @@ function inqList(){const c=dlgCtx;if(!c.inq)return '<p class="muted">Загру�
   if(!s.length)return `<div class="r2" style="justify-content:space-between;flex-wrap:wrap"><p class="muted" style="margin:0">Обращений пока нет. Звонки по объекту привязываются во вкладке «Звонки» кнопкой «По объекту».</p>${add}</div>`;
   return `<div class="r2" style="justify-content:space-between;flex-wrap:wrap;align-items:center"><div class="iq-sum">
       <span>Всего <b>${s.length}</b></span><span>Прямых <b>${n(q=>q.who!=='agent')}</b></span><span>Агентов <b>${n(q=>q.who==='agent')}</b></span>
-      <span>Показ назначен <b>${n(q=>q.stage==='show_set')}</b></span><span>Показов было <b>${n(q=>SHOWN.includes(q.stage)||(q.stage==='declined'&&q.showTaskId))}</b></span><span>Не подошло <b>${n(q=>q.stage==='declined')}</b></span></div>${add}</div>
+      <span>Показ назначен <b>${n(q=>q.stage==='show_set')}</b></span><span>Показов было <b>${n(q=>q.hadShow)}</b></span><span>Не подошло <b>${n(q=>q.stage==='declined')}</b></span></div>${add}</div>
     <div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>Когда</th><th>Кто</th><th>Что происходит</th><th>Итог</th><th class="r">Звонки</th></tr></thead><tbody>
-    ${s.map(q=>{const last=(q.calls||[]).find(x=>x.rec);return `<tr class="click" data-inq-open="${esc(q.id)}"><td class="num">${dtFmt(q.at)}<div class="muted" style="font-size:11px">${esc(q.channel||'')}</div></td>
+    ${s.map(q=>{const last=(q.calls||[]).find(x=>x.rec);return `<tr class="click" data-inq-open="${esc(q.id)}"><td class="num">${dtFmt(q.lastContactAt||q.at)}<div class="muted" style="font-size:11px">${esc(q.channel||'')}</div></td>
       <td><b>${esc(inquiryName(q)||'—')}</b><div class="num">${esc(q.phone)}</div>${whoChip(q)}</td>
       <td>${stChip(q)}${q.reason?`<div class="muted" style="font-size:12px">${esc(q.reason)}</div>`:''}${q.leadId?'<div class="pos" style="font-size:12px">заявка на подбор</div>':q.who!=='agent'&&D.dict.obj.inqClosed.includes(q.stage)&&q.svc!=='refused'?'<div class="warn" style="font-size:12px">предложите подбор</div>':''}</td>
       <td style="white-space:pre-wrap;min-width:160px;max-width:320px">${esc((q.result||q.note||'').slice(0,240))}</td>

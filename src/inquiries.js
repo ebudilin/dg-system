@@ -86,6 +86,7 @@ function clean(db, q, prev) {
     callIds: [...new Set([...((prev && prev.callIds) || []), ...(q.callId ? [str(q.callId, 64)] : [])])],
     userId: (prev && prev.userId) || null, userName: (prev && prev.userName) || '', updatedAt: now()
   };
+  x.stageAt = prev?.stage === x.stage ? stageTime(prev) : x.updatedAt;
   if (x.who === 'agent') { if (x.svc === 'lead') x.svc = ''; } else x.agency = '';
   if (x.leadId) x.svc = 'lead';
   if (x.stage === 'show_set' && !x.showAt) throw new ApiError('Укажите дату и время показа.');
@@ -133,6 +134,31 @@ function saveTx(db, u, q) {
   return x;
 }
 
+const stageTime = q => q.stageAt || q.updatedAt || q.at || 0;
+const hasShown = q => ['shown', 'thinking', 'talks', 'deposit', 'deal'].includes(q.stage) || (q.stage === 'declined' && q.showTaskId);
+
+function currentInquiries(inquiries) {
+  const groups = new Map();
+  for (const q of inquiries) {
+    const phone = key10(q.phone);
+    const person = q.clientId ? ['client', q.clientId] : phone ? ['phone', phone] : ['inquiry', q.id];
+    const key = J([q.objectId, ...person]);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(q);
+  }
+  return [...groups.values()].map(group => {
+    group.sort((a, b) => stageTime(b) - stageTime(a) || (b.at || 0) - (a.at || 0) || b.id.localeCompare(a.id));
+    const [current, ...previous] = group;
+    return {
+      ...current,
+      lastContactAt: Math.max(...group.map(q => q.at || 0)),
+      hadShow: group.some(hasShown),
+      previous: previous.map(({ at, stage, showAt, result, note, channel }) => ({ at, stage, showAt, result, note, channel })),
+      callIds: [...new Set(group.flatMap(q => q.callIds || []))]
+    };
+  }).sort((a, b) => b.lastContactAt - a.lastContactAt);
+}
+
 function callsFor(db, phone) {
   const k = key10(phone);
   if (!k) return [];
@@ -142,12 +168,12 @@ function callsFor(db, phone) {
 
 /* ---------- API ---------- */
 def('listInquiries', null, (db, u, objectId) =>
-  db.prepare('SELECT data FROM inquiries WHERE object_id=? ORDER BY at DESC').all(str(objectId, 64)).map(r => P(r.data)).filter(Boolean)
+  currentInquiries(db.prepare('SELECT data FROM inquiries WHERE object_id=?').all(str(objectId, 64)).map(r => P(r.data)).filter(Boolean))
     .map(q => Object.assign(q, { calls: callsFor(db, q.phone) })));
 
 def('listClientInquiries', null, (db, u, clientId) =>
-  db.prepare("SELECT data FROM inquiries WHERE json_extract(data, '$.clientId')=? ORDER BY at DESC")
-    .all(str(clientId, 64)).map(r => P(r.data)).filter(Boolean));
+  currentInquiries(db.prepare("SELECT data FROM inquiries WHERE json_extract(data, '$.clientId')=?")
+    .all(str(clientId, 64)).map(r => P(r.data)).filter(Boolean)));
 
 def('saveClientInquirySource', 'crm_w', (db, u, clientId, inquiryId, channel) => {
   let saved;
@@ -157,7 +183,7 @@ def('saveClientInquirySource', 'crm_w', (db, u, clientId, inquiryId, channel) =>
     if (!q || !q.clientId || q.clientId !== str(clientId, 64)) throw new ApiError('Обращение клиента не найдено.');
     const source = str(channel, 100).trim();
     if (source === q.channel) { saved = q; return; }
-    saved = { ...q, channel: source, updatedAt: now() };
+    saved = { ...q, channel: source, stageAt: stageTime(q), updatedAt: now() };
     db.prepare('UPDATE inquiries SET data=? WHERE id=?').run(J(saved), q.id);
     audit(db, u, 'изменение источника', 'обращение', q.id, q, saved);
     bump(db);
@@ -257,12 +283,12 @@ def('saveVnums', 'owner', (db, u, list) => {
 
 function inquiryCounts(db) {
   const out = {};
-  for (const r of db.prepare('SELECT object_id, data FROM inquiries').all()) {
-    const q = P(r.data); if (!q) continue;
-    const c = out[r.object_id] || (out[r.object_id] = { n: 0, last: 0, direct: 0, agents: 0, shows: 0, open: 0 });
-    c.n++; c.last = Math.max(c.last, q.at || 0);
+  const inquiries = db.prepare('SELECT data FROM inquiries').all().map(row => P(row.data)).filter(Boolean);
+  for (const q of currentInquiries(inquiries)) {
+    const c = out[q.objectId] || (out[q.objectId] = { n: 0, last: 0, direct: 0, agents: 0, shows: 0, open: 0 });
+    c.n++; c.last = Math.max(c.last, q.lastContactAt);
     if (q.who === 'agent') c.agents++; else c.direct++;
-    if (['shown', 'thinking', 'talks', 'deposit', 'deal'].includes(q.stage) || (q.stage === 'declined' && q.showTaskId)) c.shows++;
+    if (q.hadShow) c.shows++;
     if (q.stage === 'show_set') c.open++;
   }
   return out;
