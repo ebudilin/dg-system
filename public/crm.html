@@ -548,18 +548,19 @@ a.call-open{color:var(--accent);text-decoration:underline dotted;text-underline-
 .object-section>h2{font-size:20px;margin:0;padding:0 0 8px;border-bottom:1px solid var(--line)}
 .object-section h3{margin:13px 0 4px;color:var(--ink)}
 .object-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
-.object-tile-wrap{position:relative;min-width:0}
+.object-tile-wrap{position:relative;min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--sh-sm)}
+.object-tile-wrap:hover{border-color:var(--accent);box-shadow:var(--sh)}
 .object-max-chat{display:inline-flex;align-items:center;padding:5px 9px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--accent);font-size:12px;font-weight:700;text-decoration:none}
-.object-tile-actions{position:absolute;top:10px;right:10px;display:grid;justify-items:end;gap:6px}
-.object-tile-actions>*{box-shadow:var(--sh-sm)}
-button.object-task-badge{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.object-tile-wrap>.object-task-badge{position:absolute;top:10px;right:10px;box-shadow:var(--sh-sm)}
+button.object-task-badge{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;background:#ffc83d;border-color:#ffc83d;color:#292000}
+button.object-task-badge:hover,button.object-task-badge:focus-visible{background:#ffda6d;border-color:#806000;color:#292000}
+.object-task-badge-count{padding:1px 5px;border-radius:4px;background:#ffe69b;color:#292000}
 .object-task-badge svg{width:15px;height:15px;flex:none}
 .object-table-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #object-task-list{scroll-margin-top:16px}
 .task-publication-link{margin-top:5px}
 .object-max-chat:hover,.object-max-chat:focus-visible{border-color:var(--accent);text-decoration:underline}
-button.object-tile{display:flex;flex-direction:column;align-items:stretch;width:100%;height:100%;padding:0;gap:0;overflow:hidden;text-align:left;white-space:normal;border-radius:var(--r-lg);background:var(--surface);color:var(--ink);box-shadow:var(--sh-sm)}
-button.object-tile:hover{border-color:var(--accent);box-shadow:var(--sh)}
+button.object-tile{display:flex;flex-direction:column;align-items:stretch;width:100%;flex:1;padding:0;gap:0;overflow:hidden;text-align:left;white-space:normal;border:0;border-radius:var(--r-lg) var(--r-lg) 0 0;background:var(--surface);color:var(--ink)}
 .object-tile:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .object-cover{position:relative;display:grid;place-items:center;aspect-ratio:16/10;background:var(--sunk);color:var(--muted)}
 .object-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -571,8 +572,9 @@ button.object-tile:hover{border-color:var(--accent);box-shadow:var(--sh)}
 .object-tile-price small{font-size:.65em;font-weight:600;color:var(--muted)}
 .object-tile-specs{font-size:14px;font-weight:600}
 .object-tile-address{color:var(--muted);font-size:13px}
-.object-tile-footer{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:6px 12px;padding:9px 16px;background:var(--sunk);border-top:1px solid var(--line);font-size:12px;overflow-wrap:anywhere}
+.object-tile-footer{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:6px 12px;padding:9px 16px;background:var(--sunk);border-top:1px solid var(--line);font-size:12px;overflow-wrap:anywhere;cursor:pointer;border-radius:0 0 var(--r-lg) var(--r-lg)}
 .object-tile-agent{display:grid;gap:2px}
+.object-tile-agent>.object-max-chat{justify-self:start;margin-top:3px}
 .object-tile-phone{color:var(--muted);font-variant-numeric:tabular-nums}
 .object-id{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
 #object-page{
@@ -1148,7 +1150,7 @@ function catalogAgentPhones(){
 function objectTaskBadge(o,count){
   const label=`Открытые задачи · ${count} · ${objName(o)}`;
   return `<button type="button" class="object-task-badge" data-open-object="${esc(o.id)}" data-object-pane="hist" aria-label="${esc(label)}" title="${esc(label)}">
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="m5 8 2 2 4-4"/></svg>${count}</button>`;
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="m5 8 2 2 4-4"/></svg><span>Задачи</span><span class="object-task-badge-count">${count}</span></button>`;
 }
 
 function objectTile(o, OD, agentPhones, taskCount){
@@ -1171,14 +1173,14 @@ function objectTile(o, OD, agentPhones, taskCount){
       ${!countryObject(o)&&o.metro?`<span>м. ${esc(o.metro)}</span>`:''}
       <span class="object-tile-address">${esc(objectLocation(o)||'Адрес не указан')}</span>
     </span>
-    <span class="object-tile-footer">
+  </button><div class="object-tile-footer" data-open-object="${esc(o.id)}">
       <span class="object-tile-agent">
         <span>${agent?`Агент · <strong>${esc(agent)}</strong>`:'Агент не назначен'}</span>
         ${agent&&phone?`<span class="object-tile-phone">${esc(ph(phone))}</span>`:''}
+        ${objectMaxChatLink(o.maxChatUrl)}
       </span>
       <span class="ochip os-${esc(o.status)}">${esc(OD.status[o.status]||o.status||'Статус не указан')}</span>
-    </span>
-  </button><div class="object-tile-actions">${objectTaskBadge(o,taskCount)}${objectMaxChatLink(o.maxChatUrl)}</div></div>`;
+    </div>${objectTaskBadge(o,taskCount)}</div>`;
 }
 function vObjects(){
   const f=V.of,q=f.q.trim().toLowerCase(),OD=D.dict.obj;
@@ -2273,7 +2275,7 @@ app.addEventListener('click',e=>{
     run('saveTask',Object.assign(t,{assigneeId:ME.id,clientId:c.id})).then(()=>toast('Задача поставлена')).catch(()=>{});return}
   const ob=e.target.closest('[data-obj-remind]');if(ob){const o=obj(ob.dataset.objRemind);if(!o)return;
     run('tipToTask',o.id,ob.dataset.what,today()).then(()=>toast('Задача поставлена ответственному')).catch(()=>{});return}
-  if(e.target.closest('[data-ad-link]'))return; // ссылка на объявление — открываем её, а не карточку
+  if(e.target.closest('[data-ad-link],.object-max-chat'))return;
   const o=e.target.closest('[data-open-lead],[data-open-client],[data-open-object],[data-open-deal],[data-open-task]');if(!o||e.target.closest('input[type=checkbox],select'))return;
   if(o.dataset.openLead)openLead(lead(o.dataset.openLead));else if(o.dataset.openClient)openClient(cl(o.dataset.openClient));
   else if(o.dataset.openObject)openObject(obj(o.dataset.openObject),o.dataset.objectPane);else if(o.dataset.openDeal)openDeal(deal(o.dataset.openDeal));
