@@ -200,7 +200,13 @@ def('resolveCall', 'crm_w', (db, u, id, action, x) => {
   }
   if (action === 'inquiry') {
     tx(db, () => {
-      require('./inquiries').saveTx(db, u, Object.assign({}, x, { id: '', phone: fmtPhone(row.phone), callId: row.id, at: row.at }));
+      const previous = db.prepare(`SELECT inquiries.data FROM inquiries, json_each(inquiries.data, '$.callIds') AS call
+        WHERE CAST(call.value AS TEXT)=? ORDER BY inquiries.rowid DESC LIMIT 1`).get(String(row.id));
+      const inquiry = previous ? P(previous.data) : null;
+      require('./inquiries').saveTx(db, u, Object.assign({}, inquiry, x, {
+        id: inquiry?.id || '', clientId: inquiry?.clientId || row.client_id || '',
+        phone: fmtPhone(row.phone), callId: row.id, at: row.at
+      }));
       // звонки с этого номера уже в истории клиента; помечаем и те, что были «не клиент»
       db.prepare("UPDATE calls SET status='linked' WHERE phone=? AND status='ignored'").run(row.phone);
       audit(db, u, 'разбор звонка: обращение по объекту', 'звонок', id, null, { objectId: x.objectId });

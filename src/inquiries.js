@@ -145,6 +145,26 @@ def('listInquiries', null, (db, u, objectId) =>
   db.prepare('SELECT data FROM inquiries WHERE object_id=? ORDER BY at DESC').all(str(objectId, 64)).map(r => P(r.data)).filter(Boolean)
     .map(q => Object.assign(q, { calls: callsFor(db, q.phone) })));
 
+def('listClientInquiries', null, (db, u, clientId) =>
+  db.prepare("SELECT data FROM inquiries WHERE json_extract(data, '$.clientId')=? ORDER BY at DESC")
+    .all(str(clientId, 64)).map(r => P(r.data)).filter(Boolean));
+
+def('saveClientInquirySource', 'crm_w', (db, u, clientId, inquiryId, channel) => {
+  let saved;
+  tx(db, () => {
+    const row = db.prepare('SELECT data FROM inquiries WHERE id=?').get(str(inquiryId, 64));
+    const q = row && P(row.data);
+    if (!q || !q.clientId || q.clientId !== str(clientId, 64)) throw new ApiError('Обращение клиента не найдено.');
+    const source = str(channel, 100).trim();
+    if (source === q.channel) { saved = q; return; }
+    saved = { ...q, channel: source, updatedAt: now() };
+    db.prepare('UPDATE inquiries SET data=? WHERE id=?').run(J(saved), q.id);
+    audit(db, u, 'изменение источника', 'обращение', q.id, q, saved);
+    bump(db);
+  });
+  return saved;
+});
+
 def('listAllInquiries', null, (db) =>
   db.prepare('SELECT data FROM inquiries ORDER BY at DESC LIMIT 5000').all().map(r => P(r.data)).filter(Boolean));
 

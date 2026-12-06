@@ -1390,8 +1390,54 @@ function drawLead(){const x=dlgCtx.o,l=dlgCtx.orig;
 /* клиент */
 function openClient(c){
   const x=c?Object.assign({},c):{id:'',name:'',types:[],birth:'',phone:'',email:'',other:'',note:'',agentShare:''};
-  openDlg({kind:'client',orig:c||null,o:x,wide:!!c,feed:c?{clientId:c.id}:null,draw:drawClient});
+  const ctx={kind:'client',orig:c||null,o:x,wide:!!c,feed:c?{clientId:c.id}:null,draw:drawClient};
+  openDlg(ctx);
+  if(c)loadClientInquiries(ctx);
 }
+async function loadClientInquiries(ctx){
+  try{
+    ctx.inquiries=await api('listClientInquiries',ctx.orig.id);
+    if(dlgCtx===ctx)$('#client-inquiries').innerHTML=clientInquiriesHtml(ctx.inquiries);
+  }catch(e){if(dlgCtx===ctx)$('#client-inquiries').textContent=e.message}
+}
+
+function clientInquiriesHtml(inquiries){
+  if(!inquiries)return '<p class="muted">Загружаю обращения…</p>';
+  if(!inquiries.length)return '<p class="muted">Обращений по объектам пока нет.</p>';
+  return `<div class="tbl-wrap"><table><thead><tr><th>Объект</th><th>Когда</th><th>Источник</th><th></th></tr></thead><tbody>
+    ${inquiries.map(q=>{
+      const o=obj(q.objectId);
+      return `<tr><td>${o?`<button type="button" class="ghost" data-open-object="${esc(o.id)}" data-object-pane="inq">${esc(objName(o))}</button>`:'Объект не найден'}</td>
+        <td>${esc(dtFmt(q.at))}</td><td>${can()?`<div class="r2">
+          <input data-inquiry-source maxlength="100" aria-label="Источник обращения" list="client-inquiry-channels" value="${esc(q.channel)}" placeholder="Не указан">
+          <button type="button" data-save-inquiry-source="${esc(q.id)}">Сохранить</button>
+        </div>`:esc(q.channel||'Не указан')}</td>
+        <td><button type="button" class="ghost" data-client-inquiry="${esc(q.id)}">Обращение</button></td></tr>`;
+    }).join('')}</tbody></table></div>
+    ${can()?`<datalist id="client-inquiry-channels">${D.dict.obj.inqChannels.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>`:''}`;
+}
+
+form.addEventListener('click',async e=>{
+  const ctx=dlgCtx,b=e.target.closest('[data-client-inquiry],[data-save-inquiry-source]');
+  if(ctx?.kind!=='client'||!b)return;
+  const inquiry=ctx.inquiries?.find(q=>q.id===(b.dataset.clientInquiry||b.dataset.saveInquirySource));
+  if(!inquiry)return;
+  if(b.dataset.saveInquirySource){
+    const input=b.closest('td').querySelector('[data-inquiry-source]');
+    b.disabled=true;
+    try{
+      const saved=await api('saveClientInquirySource',ctx.orig.id,inquiry.id,input.value);
+      Object.assign(inquiry,saved);
+      if(IQ.list)IQ.list=IQ.list.map(q=>q.id===saved.id?saved:q);
+      if(dlgCtx===ctx){input.value=saved.channel;toast('Источник обращения сохранён')}
+    }catch(err){if(dlgCtx===ctx)toast(err.message)}
+    finally{b.disabled=false}
+    return;
+  }
+  readForm();
+  openInq(inquiry,{back:()=>{openDlg(ctx);loadClientInquiries(ctx)},backLabel:'К клиенту'});
+});
+
 function drawClient(){const x=dlgCtx.o,c=dlgCtx.orig;
   const ls=c?D.leads.filter(l=>l.clientId===c.id):[],ds=c?D.deals.filter(d=>d.clientId===c.id):[],os=c?D.objects.filter(o=>o.ownerId===c.id):[];
   const fields=`<div class="fg"><label class="f full"><span>ФИО / название</span><input name="name" value="${esc(x.name)}" required></label>
@@ -1405,7 +1451,8 @@ function drawClient(){const x=dlgCtx.o,c=dlgCtx.orig;
       ${ds.map(d=>`<a data-open-deal="${esc(d.id)}">Сделка: ${esc(dealName(d))} — ${esc(DEAL_ST[d.status]||'')}</a>`).join('')}
       ${os.map(o=>`<a data-open-object="${esc(o.id)}">Объект: ${esc(objName(o))}</a>`).join('')}
       ${can()?`<a data-new-lead-for="${esc(c.id)}">+ Новая заявка для этого клиента</a>`:''}</div>`:''}`;
-  form.innerHTML=`<h2>${c?esc(c.name):'Новый клиент'}</h2>${c?`<div class="dlg2"><div style="display:flex;flex-direction:column;gap:12px">${fields}</div>${sidePanel({clientId:c.id})}</div>${cardDiscussion('client',c.id)}`:fields}${acts(!!c)}`}
+  const inquiries=c?`<section class="card"><h3>Обращения по объектам</h3><div id="client-inquiries">${clientInquiriesHtml(dlgCtx.inquiries)}</div></section>`:'';
+  form.innerHTML=`<h2>${c?esc(c.name):'Новый клиент'}</h2>${c?`<div class="dlg2"><div style="display:flex;flex-direction:column;gap:12px">${fields}${inquiries}</div>${sidePanel({clientId:c.id})}</div>${cardDiscussion('client',c.id)}`:fields}${acts(!!c)}`}
 
 /* объект */
 const OBJECT_EDIT_STEPS=[['location','Расположение'],['parameters','Параметры'],['features','Особенности'],['description','Описание'],['price','Цена и условия']];
@@ -2498,6 +2545,7 @@ form.addEventListener('click',async e=>{const c=dlgCtx;if(!c||c.kind!=='object')
 const ph=s=>{let d=String(s||'').replace(/\D/g,'');if(d.length===11&&d[0]==='8')d='7'+d.slice(1);d=d.slice(-10);return d.length===10?`+7 ${d.slice(0,3)} ${d.slice(3,6)}-${d.slice(6,8)}-${d.slice(8)}`:String(s||'')};
 const CALLS={list:null,t:0,loading:false,error:''};
 async function callsLoad(force){if(CALLS.loading)return;CALLS.loading=true;CALLS.error='';try{const [calls,inquiries]=await Promise.all([api('listCalls',60),IQ.list?Promise.resolve(IQ.list):api('listAllInquiries')]);CALLS.list=Array.isArray(calls)?calls:[];CALLS.t=Date.now();if(!IQ.list)IQ.list=Array.isArray(inquiries)?inquiries:[]}catch(e){CALLS.error=e.message;toast(e.message)}CALLS.loading=false;if(V.tab==='calls')render()}
+const inquiryName=q=>clName(q.clientId)||q.name||'';
 function callInquiry(c){return (IQ.list||[]).find(q=>(q.callIds||[]).map(String).includes(String(c.id)))}
 function callCategory(c){const q=callInquiry(c),o=q&&obj(q.objectId);
   if(o)return {text:objName(o),kind:'object'};
@@ -2530,7 +2578,7 @@ function vCalls(){
     :c.status==='new'?`<div class="call-acts"><button type="button" class="primary" data-call-open="${esc(c.id)}">Разобрать</button><button type="button" data-call-link="${esc(c.id)}">Это клиент…</button><button type="button" class="ghost" data-call-ignore="${esc(c.id)}">Не клиент</button></div>`
     :c.status==='spam'?`<div class="call-acts"><button type="button" class="ghost" data-call-unspam="${esc(c.id)}">Не спам</button></div>`
     :`<div class="call-acts"><button type="button" class="ghost" data-call-open="${esc(c.id)}">Изменить</button>${c.status==='ignored'?`<button type="button" class="ghost neg" data-call-spam="${esc(c.id)}">Спам</button>`:''}</div>`;
-  const inquiries=(IQ.list||[]).filter(i=>{if(F.mine&&i.userId!==ME.id)return false;if(F.type==='objects')return true;if(F.type==='services'||F.type==='new')return false;if(!q)return true;return [i.name,i.phone,i.channel,i.result,objName(obj(i.objectId))].join(' ').toLowerCase().includes(q)}).sort((a,b)=>b.at-a.at).slice(0,60);
+  const inquiries=(IQ.list||[]).filter(i=>{if(F.mine&&i.userId!==ME.id)return false;if(F.type==='objects')return true;if(F.type==='services'||F.type==='new')return false;if(!q)return true;return [inquiryName(i),i.phone,i.channel,i.result,objName(obj(i.objectId))].join(' ').toLowerCase().includes(q)}).sort((a,b)=>b.at-a.at).slice(0,60);
   let h=`<div class="comm-summary"><div><span>Звонков за 60 дней</span><b>${base.length}</b></div><div><span>По объектам</span><b>${withObj}</b></div><div class="${nTodo?'needs-action':''}"><span>Ждут разбора</span><b>${nTodo}</b></div><div><span>Обращений</span><b>${(IQ.list||[]).length}</b></div></div>
   <div class="toolbar comm-toolbar"><div class="seg"><button data-clv="todo" aria-pressed="${F.view==='todo'}">Неразобранные <b>${nTodo}</b></button><button data-clv="all" aria-pressed="${F.view==='all'}">Все</button><button data-clv="spam" aria-pressed="${F.view==='spam'}">Спам</button></div>
     <div class="seg"><button data-clm="0" aria-pressed="${!F.mine}">Все сотрудники</button><button data-clm="1" aria-pressed="${F.mine}">Мои</button></div>
@@ -2539,7 +2587,7 @@ function vCalls(){
   if(!rows.length)h+='<div class="card empty">Под выбранные условия звонков нет.</div>';
   else h+=`<div class="tbl-wrap comm-table"><table><thead><tr><th>Когда</th><th>Звонок</th><th>Номер</th><th>Объект / категория</th><th>Клиент</th><th class="r">Разговор</th><th>Сотрудник</th><th>Запись</th>${can()?'<th>Действия</th>':''}</tr></thead><tbody>${rows.map(c=>{const cat=callCategory(c),inq=callInquiry(c);return `<tr class="${c.status==='new'?'is-new':''}"><td class="num">${dtFmt(c.at)}</td><td>${dirChip(c)}${c._n>1?`<div class="muted small">звонков: ${c._n}${c._lost?', пропущено: '+c._lost:''}</div>`:''}</td><td><a href="#" class="call-open num" data-call-open="${esc(c.id)}" title="Открыть звонок: комментарий и обсуждение">${esc(ph(c.phone))}</a>${c.vnumber?`<div class="muted small">на ${esc(ph(c.vnumber))}${vOwner(c)?' · '+esc(vOwner(c)):''}</div>`:''}</td><td>${inq?`<a class="object-chip" data-inq-open="${esc(inq.id)}" title="Открыть обращение">${esc(cat.text)}</a>`:`<span class="category-chip ${cat.kind}">${esc(cat.text)}</span>`}</td><td>${c.clientId&&cl(c.clientId)?`<a class="lnk" data-open-client="${esc(c.clientId)}">${esc(clName(c.clientId))}</a>`:'<span class="muted">—</span>'}<div>${ST[c.status]||''}</div></td><td class="r num">${c.lost?'':mmss(c.talk)}</td><td>${esc(c.userId?uName(c.userId):(c.emp||'—'))}</td><td>${c.rec?`<a class="lnk" href="${esc(c.rec)}" target="_blank" rel="noopener">▶ слушать</a>`:'<span class="muted">—</span>'}</td>${can()?`<td>${acts(c)}</td>`:''}</tr>`}).join('')}</tbody></table></div>`;
   h+=`<section class="inq-section"><div class="section-head"><div><h2>Обращения по объектам</h2><p>Результат разбора звонков: кто звонил, по какому объекту и что решили.</p></div>${can()?'<button class="primary" data-inq-new>+ Обращение</button>':''}</div>`;
-  h+=inquiries.length?`<div class="inq-grid">${inquiries.map(i=>{const o=obj(i.objectId),st=(D.dict.obj.inqStages||{})[i.stage]||i.stage;return `<article class="inq-card" data-inq-open="${esc(i.id)}"><div class="inq-card-top"><span class="chip deal">${esc(i.channel||'Звонок')}</span><time>${dtFmt(i.at)}</time></div><b>${esc(i.name||i.phone||'Без имени')}</b><div class="num muted">${esc(ph(i.phone))}</div><div class="inq-object">${esc(o?objName(o):'Объект не найден')}</div><div class="inq-result">${esc(i.result||i.note||'Результат пока не заполнен')}</div><footer><span class="chip work">${esc(st)}</span><span>${esc(i.userName||'')}</span></footer></article>`}).join('')}</div>`:'<div class="card empty">Обращений по объектам пока нет. Разберите звонок кнопкой «По объекту».</div>';
+  h+=inquiries.length?`<div class="inq-grid">${inquiries.map(i=>{const o=obj(i.objectId),st=(D.dict.obj.inqStages||{})[i.stage]||i.stage;return `<article class="inq-card" data-inq-open="${esc(i.id)}"><div class="inq-card-top"><span class="chip deal">${esc(i.channel||'Звонок')}</span><time>${dtFmt(i.at)}</time></div><b>${esc(inquiryName(i)||i.phone||'Без имени')}</b><div class="num muted">${esc(ph(i.phone))}</div><div class="inq-object">${esc(o?objName(o):'Объект не найден')}</div><div class="inq-result">${esc(i.result||i.note||'Результат пока не заполнен')}</div><footer><span class="chip work">${esc(st)}</span><span>${esc(i.userName||'')}</span></footer></article>`}).join('')}</div>`:'<div class="card empty">Обращений по объектам пока нет. Разберите звонок кнопкой «По объекту».</div>';
   return h+'</section>'}
 
 app.addEventListener('click',async e=>{if(e.target.closest('[data-calls-retry]')){CALLS.error='';CALLS.list=null;render();callsLoad(true);return}if(e.target.closest('[data-inq-new]')){openInq(null);return}
@@ -2610,17 +2658,18 @@ function inqCallsHtml(cs){if(!cs||!cs.length)return '';
 function openInq(q,opts){opts=opts||{};
   const x=Object.assign({objectId:'',name:'',phone:'',who:'buyer',agency:'',channel:'',stage:'new',result:'',reason:'',svc:'',note:''},q||{});
   x.showAtL=q&&q.showAt?toLocal(q.showAt):'';
-  openDlg({kind:'inq',orig:q&&q.id?q:null,o:x,call:opts.call||null,back:opts.back||null,fixedObj:!!opts.fixedObj,wide:true,draw:drawInq});
+  openDlg({kind:'inq',orig:q&&q.id?q:null,o:x,call:opts.call||null,back:opts.back||null,backLabel:opts.backLabel||'К объекту',fixedObj:!!opts.fixedObj,wide:true,draw:drawInq});
   if(q&&q.id&&!q.calls)api('getInquiry',q.id).then(r=>{const c=dlgCtx;if(c&&c.kind==='inq'&&c.orig&&c.orig.id===r.id){c.orig.calls=r.calls;const el=$('#iq-calls');if(el)el.innerHTML=inqCallsHtml(r.calls)}}).catch(()=>{})}
 function drawInq(){const c=dlgCtx,x=c.o,q=c.orig,OD=D.dict.obj,o=obj(x.objectId),ro=!can();
-  const ld=q&&q.leadId&&lead(q.leadId);
+  const ld=q&&q.leadId&&lead(q.leadId),client=cl(x.clientId);
   form.innerHTML=`<h2>${q?'Обращение':'Новое обращение'}${o&&c.fixedObj?' — '+esc(objName(o)):''}</h2>
     ${c.call?`<p class="note" style="margin:-6px 0 0">Звонок с ${esc(ph(c.call.phone))}, ${dtFmt(c.call.at)}${c.call.rec?` · <a class="lnk" href="${esc(c.call.rec)}" target="_blank" rel="noopener">▶ запись</a>`:''}</p>`:''}
     <div class="fg">
       ${c.fixedObj?'':`<label class="f full"><span>Объект, по которому звонили</span><select name="objectId">${objectsOpt(x.objectId)}</select></label>`}
       <label class="f"><span>Кто звонил</span><select name="who">${opt(Object.entries(OD.inqWho),x.who)}</select></label>
       ${x.who==='agent'?`<label class="f"><span>Агентство</span><input name="agency" value="${esc(x.agency)}" placeholder="Название агентства"></label>`:`<label class="f"><span>Откуда узнал</span><input name="channel" list="iq-ch" value="${esc(x.channel)}" placeholder="ЦИАН, Авито…"></label>`}
-      <label class="f"><span>Имя</span><input name="name" value="${esc(x.name)}" placeholder="Как представился"></label>
+      ${client?`<div class="f"><span>Клиент</span><button type="button" class="ghost" data-open-client="${esc(client.id)}">${esc(client.name)}</button></div>`:
+        `<label class="f"><span>Имя</span><input name="name" value="${esc(x.name)}" placeholder="Как представился"></label>`}
       <label class="f"><span>Телефон</span><input name="phone" inputmode="tel" value="${esc(x.phone)}" ${c.call?'readonly':''}></label>
       ${x.who==='agent'?`<label class="f full"><span>Откуда узнал</span><input name="channel" list="iq-ch" value="${esc(x.channel)}" placeholder="ЦИАН, Авито…"></label>`:''}
       <label class="f"><span>Что происходит</span><select name="stage">${opt(Object.entries(OD.inqStages),x.stage)}</select></label>
@@ -2638,12 +2687,12 @@ function drawInq(){const c=dlgCtx,x=c.o,q=c.orig,OD=D.dict.obj,o=obj(x.objectId)
     ${q?`<p class="note" style="margin:0">Создано ${dtFmt(q.at)}${q.userName?' · '+esc(q.userName):''}</p>`:''}
     <datalist id="iq-ch">${OD.inqChannels.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
     <div class="acts"><div>${q&&can()?`<button type="button" class="danger" data-iq-del>${c.confirmDel?'Точно удалить?':'Удалить'}</button>`:''}</div>
-      <div><button type="button" data-iq-cancel>${c.back?'← К объекту':'Отмена'}</button>${ro?'':'<button type="submit" class="primary">Сохранить</button>'}</div></div>`}
+      <div><button type="button" data-iq-cancel>${c.back?'← '+esc(c.backLabel):'Отмена'}</button>${ro?'':'<button type="submit" class="primary">Сохранить</button>'}</div></div>`}
 async function submitInq(){const c=dlgCtx,x=c.o,q=c.orig;
   const p={id:q?q.id:undefined,objectId:x.objectId,name:x.name,phone:x.phone,who:x.who,agency:x.agency,channel:x.channel,stage:x.stage,result:x.result,reason:x.reason,svc:x.svc,note:x.note,
     showAt:x.stage==='show_set'?(x.showAtL?new Date(x.showAtL).getTime():null):(q&&q.showAt)||null};
   if(!p.objectId)return toast('Выберите объект.');
-  if(!String(p.name||'').trim()&&!key10(p.phone))return toast('Укажите имя или телефон.');
+  if(!cl(x.clientId)&&!String(p.name||'').trim()&&!key10(p.phone))return toast('Укажите имя или телефон.');
   if(p.stage==='show_set'&&!p.showAt)return toast('Укажите дату и время показа.');
   if(p.stage==='declined'&&!p.reason)return toast('Укажите, почему не подошёл.');
   const back=c.back;
@@ -2674,7 +2723,7 @@ function inqList(){const c=dlgCtx;if(!c.inq)return '<p class="muted">Загру�
       <span>Показ назначен <b>${n(q=>q.stage==='show_set')}</b></span><span>Показов было <b>${n(q=>SHOWN.includes(q.stage)||(q.stage==='declined'&&q.showTaskId))}</b></span><span>Не подошло <b>${n(q=>q.stage==='declined')}</b></span></div>${add}</div>
     <div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>Когда</th><th>Кто</th><th>Что происходит</th><th>Итог</th><th class="r">Звонки</th></tr></thead><tbody>
     ${s.map(q=>{const last=(q.calls||[]).find(x=>x.rec);return `<tr class="click" data-inq-open="${esc(q.id)}"><td class="num">${dtFmt(q.at)}<div class="muted" style="font-size:11px">${esc(q.channel||'')}</div></td>
-      <td><b>${esc(q.name||'—')}</b><div class="num">${esc(q.phone)}</div>${whoChip(q)}</td>
+      <td><b>${esc(inquiryName(q)||'—')}</b><div class="num">${esc(q.phone)}</div>${whoChip(q)}</td>
       <td>${stChip(q)}${q.reason?`<div class="muted" style="font-size:12px">${esc(q.reason)}</div>`:''}${q.leadId?'<div class="pos" style="font-size:12px">заявка на подбор</div>':q.who!=='agent'&&D.dict.obj.inqClosed.includes(q.stage)&&q.svc!=='refused'?'<div class="warn" style="font-size:12px">предложите подбор</div>':''}</td>
       <td style="white-space:pre-wrap;min-width:160px;max-width:320px">${esc((q.result||q.note||'').slice(0,240))}</td>
       <td class="r">${(q.calls||[]).length||''}${last?` <a class="lnk" href="${esc(last.rec)}" target="_blank" rel="noopener" title="Последняя запись">▶</a>`:''}</td></tr>`}).join('')}
@@ -3047,7 +3096,7 @@ function openCall(id){
     who: iq ? (iq.who || 'buyer') : 'buyer',
     agency: iq ? (iq.agency || '') : '',
     channel: iq ? (iq.channel || '') : '',
-    name: iq ? (iq.name || '') : (c.clientId && cl(c.clientId) ? clName(c.clientId) : ''),
+    name: iq?.name || '',
     stage: iq ? (iq.stage || 'new') : 'new',
     showAtL: iq && iq.showAt ? toLocal(iq.showAt) : '',
     reason: iq ? (iq.reason || '') : '',
@@ -3076,7 +3125,8 @@ function drawCallForm(){
       ${f.who === 'agent'
         ? `<label class="f"><span>Агентство</span><input data-cf="agency" value="${esc(f.agency)}" placeholder="Название агентства"></label>`
         : `<label class="f"><span>Откуда узнал</span><input data-cf="channel" list="iq-ch" value="${esc(f.channel)}" placeholder="ЦИАН, Авито…"></label>`}
-      <label class="f"><span>Имя</span><input data-cf="name" value="${esc(f.name)}" placeholder="Как представился"></label>
+      ${cl(c.clientId)?`<div class="f"><span>Клиент</span><button type="button" class="ghost" data-open-client="${esc(c.clientId)}">${esc(clName(c.clientId))}</button></div>`:
+        `<label class="f"><span>Имя</span><input data-cf="name" value="${esc(f.name)}" placeholder="Как представился"></label>`}
       <label class="f"><span>Что происходит</span><select data-cf="stage">${opt(Object.entries(OD.inqStages), f.stage)}</select></label>
       ${f.stage === 'show_set' ? `<label class="f"><span>Дата и время показа</span><input type="datetime-local" data-cf="showAtL" value="${esc(f.showAtL)}"></label>` : ''}
       ${f.stage === 'declined' ? `<label class="f"><span>Почему не подошёл</span><select data-cf="reason">${opt([['','— выберите —'],...OD.inqDecline.map(x => [x, x])], f.reason)}</select></label>` : ''}
@@ -3140,7 +3190,7 @@ async function saveCallForm(){
       const payload = {
         id: f.inquiryId || '', objectId: f.objectId, phone: ph(c.phone),
         name: f.name, who: f.who, agency: f.agency, channel: f.channel,
-        stage: f.stage, result: f.result, reason: f.reason, note: f.note,
+        stage: f.stage, result: f.result, reason: f.reason,
         showAt: f.showAtL ? new Date(f.showAtL).getTime() : null,
         callId: c.id, at: c.at
       };
