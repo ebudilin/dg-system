@@ -677,7 +677,7 @@ button.object-tile:hover{border-color:var(--accent);box-shadow:var(--sh)}
 .object-gallery-thumb{display:grid;place-items:center;position:relative;flex:0 0 76px;height:53px;padding:0;border:2px solid transparent;background:var(--sunk);border-radius:8px;overflow:hidden}
 .object-gallery-thumb[aria-pressed="true"]{border-color:var(--object-accent)}
 .object-gallery-thumb img{width:100%;height:100%;min-height:0;object-fit:cover}
-.object-gallery-thumb[data-gallery-kind=plan] img{object-fit:contain}
+.object-gallery-thumb:not([data-gallery-kind=photo]) img{object-fit:contain}
 .object-gallery-plan-label{position:absolute;bottom:2px;inset-inline:2px;padding:1px;font-size:10px;background:var(--surface);color:var(--ink);line-height:1.3;border-radius:3px}
 .object-price-panel{padding:clamp(16px,2.1vw,24px);border:1px solid var(--object-border);border-radius:16px;background:var(--object-tint)}
 .object-overview-price{margin:0;font-size:clamp(28px,4vw,48px);line-height:1.12;letter-spacing:-.035em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -856,7 +856,7 @@ const clName=id=>{const c=cl(id);return c?c.name:''};
 const usr=id=>D&&D.users.find(u=>u.id===id);
 const uName=id=>{const u=usr(id);return u?u.name:''};
 const obj=id=>D&&byId(D.objects,id);
-const objName=o=>o?(o.title||o.address||'Объект'):'';
+const objName=o=>o?(o.title||objectLocation(o)||'Объект'):'';
 const lead=id=>D&&byId(D.leads,id);
 const deal=id=>D&&byId(D.deals,id);
 const dealName=d=>d?((d.client||clName(d.clientId)||'Сделка')+(d.object?' · '+d.object:'')):'';
@@ -1093,9 +1093,15 @@ function vClients(){
 
 /* ---------- Объекты ---------- */
 const objectOffer=o=>o.offer==='rent'?'rent':'sale';
+const countryObject=o=>['country_house','land'].includes(o.kind);
+const objectLocation=o=>o.address||(countryObject(o)?o.country?.landmark:'')||'';
+const objectArea=o=>o.kind==='land'?o.country?.landArea:o.area;
+const objectAreaUnit=o=>o.kind==='land'?'сот.':'м²';
+const objectAreaText=o=>objectArea(o)>0?NF.format(objectArea(o))+' '+objectAreaUnit(o):'';
+const objectUnitPrice=o=>o.price>0&&objectArea(o)>0?Math.round(o.price/objectArea(o)):0;
 const OBJECT_SECTIONS=[
   {id:'residential',label:'Жилая недвижимость',kinds:['flat']},
-  {id:'country',label:'Загородная недвижимость',kinds:['house']},
+  {id:'country',label:'Загородная недвижимость',kinds:['country_house','land','house']},
   {id:'commercial',label:'Коммерческая недвижимость',kinds:['office','gab','retail','warehouse']},
   {id:'unclassified',label:'Без раздела',kinds:[]}
 ];
@@ -1106,7 +1112,7 @@ function objectOfferBadge(o){
 }
 
 function objectIdentity(o){
-  return [o.rooms==='studio'?'Студия':o.rooms==='free'?'Свободная планировка':o.rooms?o.rooms+' комн.':'',o.floor!==''&&o.floor!=null?'Этаж '+o.floor:'',o.cadastral?'Кад. № '+o.cadastral:'','ID '+o.id]
+  return [o.kind==='land'?'':o.rooms==='studio'?'Студия':o.rooms==='free'?'Свободная планировка':o.rooms?o.rooms+' комн.':'',!countryObject(o)&&o.floor!==''&&o.floor!=null?'Этаж '+o.floor:'',o.cadastral?'Кад. № '+o.cadastral:'','ID '+o.id]
     .filter(Boolean).join(' · ');
 }
 function objectMaxChatLink(link){
@@ -1129,12 +1135,12 @@ function catalogAgentPhones(){
 function objectTile(o, OD, agentPhones){
   const cover=D.objectCovers?.[o.id];
   const image=cover?'<img loading="lazy" decoding="async" src="/files/'+encodeURIComponent(cover.id)+(cover.thumb?'/thumb':'')+'" alt="">':'';
-  const rooms=o.rooms==='studio'?'Студия':o.rooms==='free'?'Свободная планировка':o.rooms?o.rooms+' комн.':'';
-  const floor=o.floor!==''&&o.floor!=null?(o.floors?o.floor+'/'+o.floors:o.floor)+' этаж':'';
+  const rooms=o.kind==='land'?'':o.rooms==='studio'?'Студия':o.rooms==='free'?'Свободная планировка':o.rooms?o.rooms+' комн.':'';
+  const floor=!countryObject(o)&&o.floor!==''&&o.floor!=null?(o.floors?o.floor+'/'+o.floors:o.floor)+' этаж':'';
   const kind=OD.kinds[o.kind]||'Другое';
   const flat=o.kind==='flat';
   const type=flat&&rooms?(o.rooms==='studio'?'Студия':o.rooms==='free'?'Квартира свободной планировки':o.rooms+'-ком.кв.'):kind;
-  const specs=[type,flat?'':rooms,o.area>0?NF.format(o.area)+' м²':'',floor].filter(Boolean).join(' · ');
+  const specs=[type,flat?'':rooms,objectAreaText(o),floor].filter(Boolean).join(' · ');
   const price=money(o.price);
   const agent=uName(o.responsibleId);
   const phone=agentPhones.get(String(o.responsibleId));
@@ -1143,8 +1149,8 @@ function objectTile(o, OD, agentPhones){
     <span class="object-tile-body">
       <strong class="object-tile-price">${price||'Цена не указана'}${price&&objectOffer(o)==='rent'?' <small>/ мес.</small>':''}</strong>
       <span class="object-tile-specs">${esc(specs)}</span>
-      ${o.metro?`<span>м. ${esc(o.metro)}</span>`:''}
-      <span class="object-tile-address">${esc(o.address||'Адрес не указан')}</span>
+      ${!countryObject(o)&&o.metro?`<span>м. ${esc(o.metro)}</span>`:''}
+      <span class="object-tile-address">${esc(objectLocation(o)||'Адрес не указан')}</span>
     </span>
     <span class="object-tile-footer">
       <span class="object-tile-agent">
@@ -1166,7 +1172,7 @@ function vObjects(){
   const visibleKinds=sections.find(section=>section.id===f.section)?.kinds||kinds;
   const objectKind=o=>Object.hasOwn(OD.kinds,o.kind)?o.kind:'other';
   const list=D.objects.filter(o=>visibleKinds.includes(objectKind(o))&&(!f.kind||objectKind(o)===f.kind)&&(!f.offer||objectOffer(o)===f.offer)&&(f.status==='all'||(f.status==='work'?inWork(o.status):o.status===f.status))
-    &&(!f.resp||String(o.responsibleId||'')===f.resp)&&(!q||(o.title+' '+o.address+' '+o.metro+' '+o.developer+' '+o.cadastral+' '+o.id+' '+(o.owners||[]).map(clName).join(' ')).toLowerCase().includes(q)));
+    &&(!f.resp||String(o.responsibleId||'')===f.resp)&&(!q||(o.title+' '+objectLocation(o)+' '+o.metro+' '+o.developer+' '+o.cadastral+' '+o.id+' '+(o.owners||[]).map(clName).join(' ')).toLowerCase().includes(q)));
   let h=`<div class="toolbar"><label class="f grow"><span>Поиск</span><input id="of-q" value="${esc(f.q)}" placeholder="Название, адрес, метро, собственник, кадастровый №, ID"></label>
     <label class="f"><span>Статус</span><select id="of-status">${opt([['work','В работе (черновики, активные, бронь)'],['all','Все'],...Object.entries(OD.status)],f.status)}</select></label>
     <label class="f"><span>Ответственный</span><select id="of-resp">${opt([['','Все'],...D.users.filter(u=>u.active).map(u=>[u.id,u.name])],f.resp)}</select></label>
@@ -1187,16 +1193,16 @@ function vObjects(){
   }
   const rowHtml = o => {
     const r=readiness(o),days=['active','deposit','paused'].includes(o.status)?Math.floor((Date.now()-(o.listedFrom?new Date(o.listedFrom+'T00:00:00').getTime():o.activeSince||Date.now()))/864e5):null,
-      iq=(D.inq||{})[o.id],ppm=o.price&&o.area?Math.round(o.price/o.area):0,cw=contractWarn(o);
+      iq=(D.inq||{})[o.id],ppm=objectUnitPrice(o),cw=contractWarn(o);
     const ads = o.ads || {};
     const adLinks = [['cian','ЦИАН'],['avito','Авито'],['domclick','ДомКлик']]
       .map(([k,label]) => ads[k]
         ? `<a class="ad-mini" href="${esc(ads[k])}" target="_blank" rel="noopener" data-ad-link title="Объявление на ${label}">${label}</a>`
         : `<span class="ad-mini off" title="Не размещено на ${label}">${label}</span>`).join('');
-    return `<tr class="click" data-open-object="${esc(o.id)}"><td>${objectOfferBadge(o)} <b>${esc(o.title||o.address)}</b><div class="muted" style="font-size:12px">${esc([o.kind?OD.kinds[o.kind]:'',o.title?o.address:'',o.metro?'м. '+o.metro:''].filter(Boolean).join(' · '))}</div><div class="object-id">${esc(objectIdentity(o))}</div><div class="ad-minis">${adLinks}</div>${cw?`<div class="neg" style="font-size:12px">${esc(cw)}</div>`:''}</td>
+    return `<tr class="click" data-open-object="${esc(o.id)}"><td>${objectOfferBadge(o)} <b>${esc(objName(o))}</b><div class="muted" style="font-size:12px">${esc([o.kind?OD.kinds[o.kind]:'',o.title?objectLocation(o):'',o.metro?'м. '+o.metro:''].filter(Boolean).join(' · '))}</div><div class="object-id">${esc(objectIdentity(o))}</div><div class="ad-minis">${adLinks}</div>${cw?`<div class="neg" style="font-size:12px">${esc(cw)}</div>`:''}</td>
       <td><span class="ochip os-${o.status}">${esc(OD.status[o.status]||o.status)}</span></td><td>${esc(uName(o.responsibleId)||'—')}</td>
-      <td class="r num">${(()=>{const h=o.priceHistory||[],st=h.length&&(h[0].price!=null?h[0].price:h[0].from);return st&&o.price&&+o.price<+st?`<span class="neg" title="Стартовая цена ${money(st)}">↓${Math.round((st-o.price)/st*100)}% </span>`:''})()}${money(o.price)}${ppm?`<div class="muted" style="font-size:11px">${NF.format(ppm)} ₽/м²</div>`:''}</td>
-      <td class="r num">${o.area?NF.format(o.area)+' м²':''}</td>
+      <td class="r num">${(()=>{const h=o.priceHistory||[],st=h.length&&(h[0].price!=null?h[0].price:h[0].from);return st&&o.price&&+o.price<+st?`<span class="neg" title="Стартовая цена ${money(st)}">↓${Math.round((st-o.price)/st*100)}% </span>`:''})()}${money(o.price)}${ppm?`<div class="muted" style="font-size:11px">${NF.format(ppm)} ₽/${objectAreaUnit(o)}</div>`:''}</td>
+      <td class="r num">${objectAreaText(o)}</td>
       <td class="r num">${days!=null?days+' дн.':''}${o.listedFrom?`<div class="muted" style="font-size:11px">с ${dFmt(o.listedFrom)}</div>`:''}</td><td class="r num">${iq?iq.n:''}</td>
       <td><div class="meter" title="${r.p}%: не заполнено — ${esc(r.miss.join(', ')||'всё готово')}"><i style="width:${r.p}%"></i></div><span class="muted" style="font-size:11px">${r.p}%</span></td></tr>`;
   };
@@ -1228,10 +1234,10 @@ function vObjects(){
 function objectContractStatus(o){return o.contractStatus??(o.contractDate?'signed':'')}
 function contractWarn(o){if(objectContractStatus(o)!=='signed'||!o.contractUntil||['sold','failed'].includes(o.status))return '';const d=Math.ceil((new Date(o.contractUntil+'T12:00:00')-Date.now())/864e5);
   return d<0?'Договор с собственником истёк '+dFmt(o.contractUntil):d<=14?'Договор с собственником истекает через '+d+' дн.':''}
-function readiness(o){const res=['flat','house'].includes(o.kind);
-  const chk=[['адрес',!!o.address],['цена',o.price!==''&&o.price!=null],['площадь',!!o.area],['ответственный',!!o.responsibleId],['собственник',(o.owners||[]).length>0],
+function readiness(o){const res=['flat','house','country_house'].includes(o.kind);
+  const chk=[['адрес или ориентир',!!objectLocation(o)],['цена',o.price!==''&&o.price!=null],['площадь',!!objectArea(o)],['ответственный',!!o.responsibleId],['собственник',(o.owners||[]).length>0],
     ['кадастровый номер',!!o.cadastral],['основание собственности',!!o.ownershipBasis],['договор с собственником',objectContractStatus(o)==='signed'],['описание от 300 знаков',(o.description||'').length>=300],
-    ...(res?[['комнаты',!!o.rooms],['ремонт',!!o.renovation]]:[]),['этажность',!!o.floors]];
+    ...(res?[['комнаты',!!o.rooms],['ремонт',!!o.renovation]]:[]),...(o.kind==='land'?[]:[['этажность',!!o.floors]])];
   const tips=(o.tips||[]);const tdone=tips.filter(t=>t.done||(t.taskId&&taskDone(t.taskId))).length;
   const total=chk.length+tips.length,ok=chk.filter(c=>c[1]).length+tdone;
   return {p:total?Math.round(ok/total*100):0,miss:chk.filter(c=>!c[1]).map(c=>c[0]).concat(tips.length-tdone?[`советы (${tips.length-tdone})`]:[])}}
@@ -1387,7 +1393,8 @@ function openObject(o,pane){
   if(location.hash!==hash)history.pushState(null,'',hash);
   V.tab='objects';
   const OD=D.dict.obj;
-  const x=o?JSON.parse(JSON.stringify(o)):{id:'',title:'',address:'',metro:'',kind:'flat',offer:'sale',status:'draft',responsibleId:ME.id,source:'',price:'',area:'',owners:[],tips:[],expenses:[],windows:[],yard:[],parking:[]};
+  const x=o?JSON.parse(JSON.stringify(o)):{id:'',title:'',address:'',metro:'',kind:'',offer:'',status:'draft',responsibleId:ME.id,source:'',price:'',area:'',owners:[],tips:[],expenses:[],windows:[],yard:[],parking:[]};
+  if(o)x.offer=objectOffer(o);
   if(!x.tips||!x.tips.length)x.tips=OD.tips.map(([key,title])=>({key,title,done:false,taskId:''}));
   Object.keys(OD.recurring||{}).forEach(k=>{if(!x.tips.some(t=>t.key===k)){const d=OD.tips.find(t=>t[0]===k);if(d)x.tips.push({key:k,title:d[1],done:false,taskId:''})}});
   if(!Array.isArray(x.priceHistory))x.priceHistory=[];
@@ -1473,20 +1480,21 @@ function adsLinksPane(x, o){
   </div>`;
 }
 
+const objectImageLabel = { photo: 'Фото объекта', plan: 'Планировка', site_plan: 'Схема участка' };
 function objectGallery(c){
-  const files=(c.files||[]).filter(f=>f.kind==='photo'||f.kind==='plan');
+  const files=(c.files||[]).filter(f=>Object.hasOwn(objectImageLabel,f.kind));
   const cover=D.objectCovers?.[c.o.id];
   const photo=files.find(f=>f.id===c.galleryId)||files.find(f=>f.kind==='photo')||files[0]||cover;
   if(!photo)return '<div class="object-overview-photo">Нет фотографий</div>';
   const url='/files/'+encodeURIComponent(photo.id);
   return `<a class="object-overview-photo" href="${url}" target="_blank" rel="noopener" aria-label="Открыть файл в полном размере">
-    <img src="${url}" alt="${photo.kind==='plan'?'Планировка объекта':'Фото объекта'}">
+    <img src="${url}" alt="${objectImageLabel[photo.kind]}">
   </a>
   ${files.length>1?`<div class="object-gallery-strip" role="group" aria-label="Фотографии и планировки">${files.map((f,i)=>{
     const preview='/files/'+encodeURIComponent(f.id)+(f.thumb?'/thumb':'');
-    const plan=f.kind==='plan';
-    return `<button type="button" class="object-gallery-thumb" data-gallery-file="${esc(f.id)}" data-gallery-kind="${esc(f.kind)}" aria-pressed="${f.id===photo.id}" aria-label="${plan?'Планировка':'Фото '+(i+1)}">
-      <img src="${preview}" loading="lazy" decoding="async" alt="">${plan?'<span class="object-gallery-plan-label">План</span>':''}
+    const plan=f.kind!=='photo';
+    return `<button type="button" class="object-gallery-thumb" data-gallery-file="${esc(f.id)}" data-gallery-kind="${esc(f.kind)}" aria-pressed="${f.id===photo.id}" aria-label="${plan?objectImageLabel[f.kind]:'Фото '+(i+1)}">
+      <img src="${preview}" loading="lazy" decoding="async" alt="">${plan?`<span class="object-gallery-plan-label">${objectImageLabel[f.kind]}</span>`:''}
     </button>`;
   }).join('')}</div>`:''}`;
 }
@@ -1495,17 +1503,18 @@ function objectOverview(c,OD){
   const price=money(x.price);
   const fields=[
     ['Тип недвижимости',OD.kinds[x.kind]],
-    ['Площадь',x.area>0?NF.format(x.area)+' м²':''],
-    ['Комнаты',x.rooms==='studio'?'Студия':x.rooms==='free'?'Свободная планировка':x.rooms],
-    ['Этаж',x.floor!==''&&x.floor!=null?[x.floor,x.floors].filter(v=>v!==''&&v!=null).join(' / '):''],
-    ['Цена за м²',x.price>0&&x.area>0?money(x.price/x.area):'']
+    ['Площадь',objectAreaText(x)],
+    ['Площадь участка',x.kind==='country_house'&&x.country?.landArea>0?NF.format(x.country.landArea)+' сот.':''],
+    ['Комнаты',x.kind==='land'?'':x.rooms==='studio'?'Студия':x.rooms==='free'?'Свободная планировка':x.rooms],
+    ['Этаж',countryObject(x)?'':x.floor!==''&&x.floor!=null?[x.floor,x.floors].filter(v=>v!==''&&v!=null).join(' / '):''],
+    ['Цена за '+objectAreaUnit(x),objectUnitPrice(x)?money(objectUnitPrice(x)):'']
   ].filter(([,value])=>value!==''&&value!=null);
   const phone=catalogAgentPhones().get(String(x.responsibleId));
   return `<section class="object-overview">
     <div class="object-overview-gallery" id="object-overview-gallery">${objectGallery(c)}</div>
     <div class="object-price-panel">
       <p class="object-overview-price"><strong>${price||'Цена не указана'}</strong>${price&&objectOffer(x)==='rent'?' <small>/ мес.</small>':''}</p>
-      <p class="object-overview-address">${esc(x.address||'Адрес не указан')}${x.metro?`<br><span class="muted">м. ${esc(x.metro)}</span>`:''}</p>
+      <p class="object-overview-address">${esc(objectLocation(x)||'Адрес не указан')}${!countryObject(x)&&x.metro?`<br><span class="muted">м. ${esc(x.metro)}</span>`:''}</p>
       <dl>${fields.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}
         <div><dt>Ответственный агент</dt><dd>${esc(uName(x.responsibleId)||'Не назначен')}
           ${phone?`<br><a class="lnk" href="tel:+${phone}">${esc(ph(phone))}</a>`:''}</dd></div></dl>
@@ -1560,9 +1569,12 @@ function objectWorkPane(x,editing){
     <h3>Аналоги для оценки</h3>${table}
     ${editing&&analogs.length<40?'<button type="button" data-analog-add>Добавить аналог</button>':''}`;
 }
-function objectMaterialStatus(files){
+function objectMaterialStatus(files,o){
   if(!files)return '<p class="muted">Проверяю материалы…</p>';
-  return OBJECT_MATERIALS.map(([label,match])=>{
+  const materials=countryObject(o)
+    ? [...(o.kind==='land'?[]:[OBJECT_MATERIALS[0]]),['Схема участка',f=>f.kind==='site_plan'],...OBJECT_MATERIALS.slice(1)]
+    : OBJECT_MATERIALS;
+  return materials.map(([label,match])=>{
     const f=files.find(match);
     return `<p>${label} — ${f?`<a class="lnk" href="/files/${encodeURIComponent(f.id)}" target="_blank" rel="noopener">готова</a>`:'<span class="muted">ожидается</span>'}</p>`;
   }).join('');
@@ -1589,8 +1601,10 @@ function objectHandoffPane(c){
   const assignee=uName(task?.assigneeId||h?.recipientId);
   const showForm=can()&&c.mode==='view'&&(!task||task.done)&&!['paused','failed','sold'].includes(o.status);
   const users=D.users.filter(u=>u.active&&u.crmWrite);
+  const phone=countryObject(o)?catalogAgentPhones().get(String(o.responsibleId)):null;
   return `<section class="card" style="margin-bottom:14px">
     <h3>Передача на публикацию</h3>
+    ${phone?`<p>Телефон Novofon для объявления <a class="lnk" href="tel:+${phone}">${esc(ph(phone))}</a></p>`:''}
     ${o.description? `<details class="object-overview-details">
       <summary>Текст для объявления</summary>
       <p class="object-overview-description">${esc(o.description)}</p>
@@ -1602,7 +1616,7 @@ function objectHandoffPane(c){
       <label class="f"><span>Кому передать</span><select id="object-publisher">${opt([['','Выберите сотрудника'],...users.map(u=>[u.id,u.name])],h?.recipientId||'')}</select></label>
       <button type="button" class="primary" data-object-handoff>${h?'Передать повторно':'Передать на публикацию'}</button>
     </div>
-    <p class="note">Для передачи нужны адрес, цена, текст объявления и фото. Планировку и презентации можно добавить позже.</p>`:''}
+    <p class="note">Для передачи нужны ${countryObject(o)?'адрес или ориентир':'адрес'}, цена, текст объявления и фото. Планировку и презентации можно добавить позже.</p>`:''}
   </section>`;
 }
 function objectWorkSummary(c){
@@ -1618,20 +1632,26 @@ function objectWorkSummary(c){
       ${o.publicationHandoff?`<p class="muted">Передано на публикацию ${esc(dtFmt(o.publicationHandoff.at))}</p>`:''}
       <button type="button" class="ghost" data-pane-btn="adlinks">К объявлениям</button>
     </section>
-    <section class="card"><h3>Материалы</h3><div id="object-material-status">${objectMaterialStatus(c.files)}</div>
+    <section class="card"><h3>Материалы</h3><div id="object-material-status">${objectMaterialStatus(c.files,c.o)}</div>
       <button type="button" class="ghost" data-pane-btn="own">К документам</button>
     </section>
   </div>`;
 }
 
 function apartmentFields(x, section){
-  return Object.entries(D.dict.obj.apartmentFields?.[section]||{}).map(([key,[label,type,mode]])=>{
-    if(mode?.startsWith('sale')&&x.offer!=='sale')return '';
-    const name='apt_'+key,value=x.apartment?.[key]??'';
+  return extraObjectFields('apt', x.apartment, x.offer, D.dict.obj.apartmentFields?.[section]);
+}
+function countryFields(x, section){
+  return extraObjectFields('country', x.country, x.offer, D.dict.obj.countryFields?.[section]);
+}
+function extraObjectFields(prefix, values, offer, fields){
+  return Object.entries(fields||{}).map(([key,[label,type,mode]])=>{
+    if(mode?.startsWith('sale')&&offer!=='sale')return '';
+    const name=prefix+'_'+key,value=values?.[key]??'';
     if(mode?.endsWith('multi'))return `<div class="f full"><strong>${label}</strong>${chk(name,type,Array.isArray(value)?value:[])}</div>`;
     const control=typeof type==='object'
       ? `<select name="${name}">${opt([['','Не указано'],...Object.entries(type)],value)}</select>`
-      : `<input name="${name}" type="${type}" value="${esc(value)}" ${type==='number'?'min="0" step="1"':type==='url'?'maxlength="1000"':'maxlength="200"'}>`;
+      : `<input name="${name}" type="${type==='decimal'?'number':type}" value="${esc(value)}" ${type==='decimal'?'min="0" step="any" inputmode="decimal"':type==='number'?'min="0" step="1"':type==='url'?'maxlength="1000"':'maxlength="200"'}>`;
     return `<label class="f"><span>${label}</span>${control}</label>`;
   }).join('');
 }
@@ -1652,15 +1672,30 @@ window.addEventListener('message',e=>{
   field.focus();
 });
 
+function countryParameters(x,o){
+  return `${x.kind==='country_house'?`<h2>О доме</h2><div class="fg3">
+    <label class="f"><span>Площадь дома, м²</span><input name="area" type="number" min="0" step="any" value="${esc(x.area)}"></label>
+    <label class="f"><span>Количество комнат</span><input name="rooms" inputmode="numeric" value="${esc(x.rooms)}"></label>
+    <label class="f"><span>Этажей в доме</span><input name="floors" type="number" min="1" value="${esc(x.floors)}"></label>
+    <label class="f"><span>Материал стен</span><input name="walls" value="${esc(x.walls)}"></label>
+    <label class="f"><span>Ремонт</span><select name="renovation">${opt([['','Не указано'],...Object.entries(D.dict.obj.renovation)],x.renovation)}</select></label>
+    ${countryFields(x,'house')}
+    </div><h3>Об участке</h3>`:'<h2>Об участке</h2>'}
+    <div class="fg3">${countryFields(x,'land')}</div>
+    ${x.kind==='land'&&x.area>0?`<p class="note">Ранее в поле общей площади было указано ${esc(NF.format(x.area))} м². Уточните площадь участка по документам.</p>`:''}
+    ${o?`<button type="button" data-pane-btn="files">Открыть фотографии и планы</button>`:''}`;
+}
+
 function drawObject(){const c=dlgCtx,x=c.o,o=c.orig,OD=D.dict.obj,res=['flat','house'].includes(x.kind);
   if(c.mode==='edit'&&c.pane==='main')c.pane='location';
   const pane=c.pane;
   const viewing=c.mode==='view';
-  const editing=!viewing&&can(),apartmentSale=isApartmentSale(x);
+  const editing=!viewing&&can(),apartmentSale=isApartmentSale(x),country=countryObject(x);
+  const publicationSale=apartmentSale||(country&&objectOffer(x)==='sale');
   const steps=OBJECT_EDIT_STEPS;
   const stepIndex=steps.findIndex(([k])=>k===pane);
   const srcs=[...new Set([...OD.sources,...D.objects.map(y=>y.source).filter(Boolean)])];
-  const ppm=x.price&&x.area?Math.round(x.price/x.area):0,cw=contractWarn(x);
+  const ppm=objectUnitPrice(x),cw=contractWarn(x);
   const days=o&&['active','deposit','paused'].includes(o.status)?Math.floor((Date.now()-(o.listedFrom?new Date(o.listedFrom+'T00:00:00').getTime():o.activeSince||Date.now()))/864e5):null;
   const P=(k,html)=>`<div class="pane" id="object-pane-${k}" role="tabpanel" aria-labelledby="object-tab-${k}" data-pane="${k}" ${pane===k?'':'hidden'}>${html}</div>`;
   const ownersHtml=`<div class="owners">${x.owners.map(id=>{const cp=cl(id);return cp?`<div class="owner"><div><a class="lnk" data-open-client="${esc(id)}"><b>${esc(cp.name)}</b></a><div class="muted" style="font-size:12px">${esc([cp.birth?'д.р. '+dFmt(cp.birth):'',cp.phone,cp.email].filter(Boolean).join(' · ')||'контакты не указаны')}</div></div>${can()?`<button type="button" class="ghost" data-own-del="${esc(id)}" title="Убрать из собственников">✕</button>`:''}</div>`:''}).join('')}
@@ -1685,7 +1720,7 @@ function drawObject(){const c=dlgCtx,x=c.o,o=c.orig,OD=D.dict.obj,res=['flat','h
   form.innerHTML=`<header class="ohead"><div class="object-heading">
       <h1 id="object-page-heading" tabindex="-1">${o?esc(objName(o)):'Новый объект'}</h1>
       <div class="object-heading-meta">
-        ${objectOfferBadge(x)}
+        ${x.offer?objectOfferBadge(x):''}
         ${editing?`<label class="object-status os-${esc(x.status)}"><select name="status" aria-label="Статус объекта" class="ostsel">${opt(Object.entries(OD.status),x.status)}</select></label>`:
           `<span class="ochip object-status os-${esc(x.status)}">${esc(OD.status[x.status]||x.status||'Статус не указан')}</span>`}
         ${days!=null?`<span>В экспозиции ${days} дн.</span>`:''}
@@ -1704,20 +1739,20 @@ function drawObject(){const c=dlgCtx,x=c.o,o=c.orig,OD=D.dict.obj,res=['flat','h
 ${o&&D.deals.some(d=>d.objectId===o.id)?`<h3 style="margin-top:14px">Сделки по объекту</h3><div class="links">${D.deals.filter(d=>d.objectId===o.id).map(d=>`<a data-open-deal="${esc(d.id)}">${esc(dealName(d))} — ${esc(DEAL_ST[d.status]||'')}</a>`).join('')}</div>`:''}
     `)}
     ${P('location',`<h2>Расположение</h2><div class="fg3">
-      <label class="f"><span>Вид объекта</span><select name="kind">${opt(Object.entries(OD.kinds),x.kind)}</select></label>
-      <label class="f"><span>Тип сделки</span><select name="offer">${opt([['sale','Продажа'],['rent','Аренда']],x.offer)}</select></label>
+      <label class="f"><span>Вид объекта</span><select name="kind">${opt([['','Выберите тип'],...Object.entries(OD.kinds).filter(([key])=>key!=='house'||o?.kind==='house')],x.kind)}</select></label>
+      <label class="f"><span>Тип сделки</span><select name="offer">${opt([['','Выберите операцию'],['sale','Продажа'],['rent','Аренда']],x.offer)}</select></label>
       <label class="f span2"><span>Адрес</span><input name="address" value="${esc(x.address)}"></label>
       <div id="object-map-container" class="full">${objectMapPane(x,editing)}</div>
-      <label class="f"><span>Метро</span><input name="metro" value="${esc(x.metro)}"></label>
+      ${country?countryFields(x,'location'):`<label class="f"><span>Метро</span><input name="metro" value="${esc(x.metro)}"></label>
       <label class="f"><span>Этаж</span><input name="floor" value="${esc(x.floor)}"></label>
-      <label class="f full"><span>Застройщик / бизнес-центр / ЖК</span><input name="developer" value="${esc(x.developer)}"></label>
-      <label class="f span2"><span>Внутреннее название объекта</span><input name="title" value="${esc(x.title)}" placeholder="2-к квартира, 64 м², ЖК …"></label>
+      <label class="f full"><span>Застройщик / бизнес-центр / ЖК</span><input name="developer" value="${esc(x.developer)}"></label>`}
+      <label class="f span2"><span>Внутреннее название объекта</span><input name="title" value="${esc(x.title)}" placeholder="${country?'Например, дом у реки':'2-к квартира, 64 м², ЖК …'}"></label>
       <label class="f"><span>Ответственный</span><select name="responsibleId">${opt([['','— не назначен —'],...D.users.filter(u=>u.active||u.id===x.responsibleId).map(u=>[u.id,u.name])],x.responsibleId)}</select></label>
       <label class="f"><span>Источник</span><input name="source" list="obj-src" value="${esc(x.source)}" placeholder="Выберите или впишите свой"></label>
       ${can()?`<label class="f full"><span>Ссылка на чат MAX</span><input type="url" name="maxChatUrl" maxlength="1000" value="${esc(x.maxChatUrl)}" placeholder="Вставьте ссылку-приглашение из MAX"></label>`:''}
       ${x.kind==='flat'?apartmentFields(x,'location'):''}
       </div><datalist id="obj-src">${srcs.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>`)}
-    ${P('parameters',`<h2>Параметры ${x.kind==='flat'?'квартиры':'объекта'}</h2><div class="fg3">
+    ${P('parameters',country?countryParameters(x,o):`<h2>Параметры ${x.kind==='flat'?'квартиры':'объекта'}</h2><div class="fg3">
       <label class="f"><span>Общая площадь, м²</span><input name="area" type="number" step="0.1" inputmode="decimal" value="${esc(x.area)}"></label>
       ${res?`<label class="f"><span>Количество комнат</span><select name="rooms">${opt([['','—'],['studio','Студия'],['free','Свободная планировка'],...['1','2','3','4','5','6','7+'].map(n=>[n,n])],x.rooms)}</select></label>
       <label class="f"><span>Тип комнат</span><select name="roomsType">${opt([['','—'],...Object.entries(OD.roomsType)],x.roomsType)}</select></label>
@@ -1734,7 +1769,7 @@ ${o&&D.deals.some(d=>d.objectId===o.id)?`<h3 style="margin-top:14px">Сделк�
       </div><datalist id="walls">${OD.walls.map(s=>`<option value="${esc(s)}">`).join('')}</datalist><datalist id="slabs">${OD.slabs.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
       ${x.kind==='flat'?`<h3>Доступная среда</h3><div class="fg3">${apartmentFields(x,'accessibility')}</div>`:''}
       ${o?`<button type="button" data-pane-btn="files">Открыть фото и планировку</button>`:''}`)}
-    ${P('features',`<h2>Особенности</h2><div class="fg3">
+    ${P('features',country?`<h2>Коммуникации и удобства</h2><div class="fg3">${countryFields(x,'utilities')}${x.kind==='country_house'?countryFields(x,'amenities'):''}</div>`:`<h2>Особенности</h2><div class="fg3">
       ${res?`
       <label class="f"><span>Ремонт</span><select name="renovation">${opt([['','—'],...Object.entries(OD.renovation)],x.renovation)}</select></label>
       <div class="f full"><strong>Окна выходят</strong>${chk('windows',OD.windows,x.windows)}</div>
@@ -1742,16 +1777,16 @@ ${o&&D.deals.some(d=>d.objectId===o.id)?`<h3 style="margin-top:14px">Сделк�
       <div class="f full"><strong>Парковка</strong>${chk('parking',OD.parking,x.parking)}</div>
       ${x.kind==='flat'?apartmentFields(x,'features'):`<div class="f"><strong>Лифтов</strong><div class="r2"><input name="lifts" type="number" min="0" value="${x.lifts==='none'?'':esc(x.lifts)}" ${x.lifts==='none'?'disabled':''} style="width:90px"><label class="checks"><label><input type="checkbox" name="liftsNone" ${x.lifts==='none'?'checked':''}> нет</label></label></div></div>`}
       ${x.kind==='flat'&&(x.apartment?.passengerLifts??'')===''&&(x.apartment?.freightLifts??'')===''&&x.lifts!==''&&x.lifts!=null?`<p class="note full">Ранее указано лифтов: ${x.lifts==='none'?'нет':esc(x.lifts)}</p>`:''}</div>`)}
-    ${P('description',`<h2>Описание</h2><div class="object-description-editor">${x.kind==='flat'?apartmentFields(x,'description'):''}
+    ${P('description',`<h2>Описание</h2><div class="object-description-editor">${x.kind==='flat'?apartmentFields(x,'description'):country?countryFields(x,'description'):''}
       <label class="f full"><span>Текст объявления <b id="desc-n">${descLen} / 5000</b></span><textarea name="description" rows="15" maxlength="5000" placeholder="Опишите квартиру, дом, район и условия сделки">${esc(x.description)}</textarea></label>
     </div>`)}
     ${P('price',`<h2>Цена и условия сделки</h2><div class="fg3">
       <label class="f"><span>${x.offer==='rent'?'Ставка в месяц, ₽':'Цена, ₽'}</span><input name="price" type="number" step="any" inputmode="decimal" value="${esc(x.price)}"></label>
       <label class="f"><span>В экспозиции с</span><input name="listedFrom" type="date" value="${esc(x.listedFrom||'')}"></label>
       <label class="f"><span>Вознаграждение агентства</span><input name="work_fee" maxlength="300" value="${esc(x.work?.fee)}" placeholder="Например, 2% или 150 000 ₽"></label>
-      <div class="f"><span style="font-size:12px;color:var(--muted)">Цена за м²</span><div class="num" style="padding:8px 0" id="ppm">${ppm?NF.format(ppm)+' ₽':'—'}</div></div>
+      <div class="f"><span style="font-size:12px;color:var(--muted)">Цена за ${objectAreaUnit(x)}</span><div class="num" style="padding:8px 0" id="ppm">${ppm?NF.format(ppm)+' ₽':'—'}</div></div>
       ${x.offer==='sale'?`<label class="f"><span>Тип продажи</span><select name="saleType">${opt([['free','Свободная продажа'],['alternative','Альтернативная']],x.saleType||'free')}</select></label>`:''}
-      ${x.kind==='flat'?apartmentFields(x,'price'):''}
+      ${x.kind==='flat'?apartmentFields(x,'price'):country?countryFields(x,'price'):''}
       </div>
       <h3>Договор с собственником</h3>
       <div class="fg3">
@@ -1765,7 +1800,8 @@ ${o&&D.deals.some(d=>d.objectId===o.id)?`<h3 style="margin-top:14px">Сделк�
       ${priceHistHtml(x)}
       ${apartmentSale?`<details class="object-overview-details" ${c.showAssessment?'open':''}><summary>Оценка и подготовка объекта</summary>${objectWorkPane(x,editing)}</details>`:''}`)}
     ${P('own',`<h2>Собственники и документы</h2>${ownersHtml}<div class="fg3" style="margin-top:12px">
-      <label class="f"><span>Кадастровый номер</span><input name="cadastral" value="${esc(x.cadastral)}" placeholder="77:01:0001001:1234"></label>
+      <label class="f"><span>${x.kind==='land'?'Кадастровый номер участка':'Кадастровый номер'}</span><input name="cadastral" value="${esc(x.cadastral)}" placeholder="77:01:0001001:1234"></label>
+      ${x.kind==='country_house'?countryFields(x,'houseDocuments'):''}
       <label class="f"><span>Право собственности с</span><input name="ownershipDate" type="date" value="${esc(x.ownershipDate)}"></label>
       <label class="f"><span>Основание собственности</span><input name="ownershipBasis" list="own-basis" value="${esc(x.ownershipBasis)}"></label>
       <label class="f full"><span>Обременения</span><textarea name="encumbrances" rows="2" placeholder="Ипотека в …, арест, зарегистрированные лица, несовершеннолетние…">${esc(x.encumbrances)}</textarea></label>
@@ -1777,10 +1813,10 @@ ${o&&D.deals.some(d=>d.objectId===o.id)?`<h3 style="margin-top:14px">Сделк�
       <div id="documents-box">${documentsHtml(c)}</div>
       <datalist id="own-basis">${OD.ownershipBasis.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>`)}
     ${P('inq',`<div id="inq-list">${inqList()}</div>`)}
-    ${P('files',`<div id="files-box">${filesHtml()}</div>
+    ${P('files',`<div id="files-box">${filesHtml()}</div>${country?`<div class="fg3">${countryFields(x,'media')}</div>`:''}
       <label class="f" style="margin-top:14px"><span>Папка с исходниками на Яндекс Диске (RAW-фото, видео)</span><input name="diskLink" type="url" value="${esc(x.diskLink||'')}" placeholder="https://disk.yandex.ru/…"></label>
       ${x.diskLink?`<div class="links"><a href="${esc(x.diskLink)}" target="_blank" rel="noopener">Открыть папку ↗</a></div>`:''}`)}
-    ${P('adlinks',(apartmentSale?objectHandoffPane(c):'')+adsLinksPane(x,o))}
+    ${P('adlinks',(publicationSale?objectHandoffPane(c):'')+(country?`<h3>Поля для публикации</h3><div class="fg3">${countryFields(x,'publication')}</div>`:'')+adsLinksPane(x,o))}
     ${P('hist',o?sidePanel({objectId:o.id})+cardDiscussion('object',o.id)+`<div class="side"><div class="rec-box"><h3>Рекомендации по продвижению</h3>
       <p class="note" style="margin:0 0 8px">Что стоит сделать по объекту. Отметьте выполненное или превратите совет в задачу — она появится у ответственного.</p>
 
@@ -1818,7 +1854,8 @@ function priceHistHtml(x){const h=(x.priceHistory||[]).slice().sort((a,b)=>a.at-
       :'<p class="muted" style="margin:0;font-size:13px">Появится после сохранения цены. Каждое изменение цены записывается автоматически.</p>'}
     ${can()?`<details style="margin-top:6px"><summary class="muted" style="font-size:12px;cursor:pointer">Добавить прошлую цену (если объект был в работе до CRM)</summary><div class="r2" style="margin-top:6px"><input type="date" id="ph-date"><input type="number" id="ph-price" placeholder="Цена, ₽"><input id="ph-note" placeholder="Комментарий"><button type="button" data-ph-add>Добавить</button></div></details>`:''}`}
 async function saveObjectDlg(showOverview=false){const c=dlgCtx;if(c.mode!=='edit'||!can()||saving)return;readObjForm();const x=c.o;
-  if(!String(x.title||'').trim()&&!String(x.address||'').trim()){c.pane='location';c.draw();return toast('Укажите название или адрес.')}
+  if(!x.kind||!x.offer){c.pane='location';c.draw();return toast('Выберите вид объекта и тип сделки.')}
+  if(!String(x.title||'').trim()&&!objectLocation(x).trim()){c.pane='location';c.draw();return toast(countryObject(x)?'Укажите название, адрес или ориентир.':'Укажите название или адрес.')}
   const body=Object.assign({},x,{id:c.orig?c.orig.id:undefined,responsibleId:x.responsibleId?Number(x.responsibleId):null,lifts:x.lifts});
   saving++;try{const r=await api('saveObject',body,c.newOwners.filter(n=>String(n.name||'').trim()));c.newOwners=[];apply(r.data);
     c.dirty=false;
@@ -1847,9 +1884,11 @@ function openExpFin(c,i){let d=$('#expdlg');if(!d){d=document.createElement('dia
     try{await run('expenseToFinance',c.orig.id,e2.id,acc,cat);c.orig=obj(c.orig.id);c.o=JSON.parse(JSON.stringify(c.orig));if(!c.o.priceHistory)c.o.priceHistory=[];c.draw();toast('Расход внесён в финансы')}catch(_){}};
   d.showModal()}
 function readObjForm(){readForm();const c=dlgCtx;
-  for(const name of Object.keys(c.o).filter(key=>key.startsWith('apt_'))){
-    (c.o.apartment ||= {})[name.slice(4)]=c.o[name];
-    delete c.o[name];
+  for(const [prefix,key] of [['apt_','apartment'],['country_','country']]){
+    for(const name of Object.keys(c.o).filter(name=>name.startsWith(prefix))){
+      (c.o[key] ||= {})[name.slice(prefix.length)]=c.o[name];
+      delete c.o[name];
+    }
   }
   for(const [key] of OBJECT_WORK_FIELDS){
     const name='work_'+key;
@@ -1881,7 +1920,7 @@ form.addEventListener('click',async e=>{const c=dlgCtx;if(!c||c.kind!=='object')
     const where=(c.o.access&&c.o.access.keysAt)||'';
     try{const r=await api('keysVerified',c.orig.id,where);apply(r);c.orig=obj(c.orig.id);c.o=JSON.parse(JSON.stringify(c.orig));c.draw();toast('Ключи отмечены как проверенные. Ответственный уведомлён.')}catch(err){toast(err.message)}return}
   if(b.dataset.galleryFile){
-    const file=c.files?.find(f=>f.id===b.dataset.galleryFile&&(f.kind==='photo'||f.kind==='plan'));
+    const file=c.files?.find(f=>f.id===b.dataset.galleryFile&&Object.hasOwn(objectImageLabel,f.kind));
     const gallery=$('#object-overview-gallery');
     if(!file||!gallery)return;
     c.galleryId=file.id;
@@ -1890,7 +1929,7 @@ form.addEventListener('click',async e=>{const c=dlgCtx;if(!c||c.kind!=='object')
     const image=full.querySelector('img');
     full.href=url;
     image.src=url;
-    image.alt=file.kind==='plan'?'Планировка объекта':'Фото объекта';
+    image.alt=objectImageLabel[file.kind];
     for(const thumb of gallery.querySelectorAll('[data-gallery-file]')){
       thumb.setAttribute('aria-pressed',String(thumb===b));
     }
@@ -2005,7 +2044,7 @@ form.addEventListener('change',e=>{const c=dlgCtx;if(!c||c.kind!=='object')retur
     if(t.name==='status')form.elements.status?.focus({preventScroll:true});
   }
 });
-form.addEventListener('input',e=>{if(dlgCtx&&dlgCtx.kind==='object'&&(e.target.name==='price'||e.target.name==='area')){const pr=+form.querySelector('[name=price]').value,ar=+form.querySelector('[name=area]').value,el=$('#ppm');if(el)el.textContent=pr&&ar?NF.format(Math.round(pr/ar))+' ₽':'—'}
+form.addEventListener('input',e=>{if(dlgCtx&&dlgCtx.kind==='object'&&['price','area','country_landArea'].includes(e.target.name)){const pr=+form.querySelector('[name=price]').value,ar=+form.elements[dlgCtx.o.kind==='land'?'country_landArea':'area']?.value,el=$('#ppm');if(el)el.textContent=pr&&ar?NF.format(Math.round(pr/ar))+' ₽':'—'}
   if(dlgCtx&&dlgCtx.kind==='object'&&e.target.name==='description'){const n=e.target.value.length,el=$('#desc-n');if(el)el.textContent=n+' / 5000'}});
 
 /* сделка */
@@ -2352,7 +2391,7 @@ function refreshObjectFiles(c){
   const gallery=$('#object-overview-gallery');
   if(gallery)gallery.innerHTML=objectGallery(c);
   const status=$('#object-material-status');
-  if(status)status.innerHTML=objectMaterialStatus(c.files);
+  if(status)status.innerHTML=objectMaterialStatus(c.files,c.o);
 }
 async function loadFiles(){const c=dlgCtx;if(!c||c.kind!=='object'||!c.orig)return;
   try{c.files=await api('listFiles',c.orig.id);refreshObjectFiles(c)}catch(e){toast(e.message)}}
@@ -2362,10 +2401,11 @@ function filesHtml(){const c=dlgCtx,o=c.orig,editing=c.mode==='edit'&&can();if(!
     return `<div class="pgrid">${fs.map((f,i)=>`<div class="ph"><a href="/files/${esc(f.id)}" target="_blank" rel="noopener" title="${esc(f.name)}"><img loading="lazy" src="/files/${esc(f.id)}${f.thumb?'/thumb':''}" alt="${esc(f.name)}"></a>
       ${i===0&&kind==='photo'?'<span class="ph-main">Главное</span>':''}
       ${editing?`<div class="ph-bar"><button type="button" data-fmove="${esc(f.id)}" data-d="-1" ${i===0?'disabled':''} title="Левее">◀</button>${kind==='photo'&&i>0?`<button type="button" data-fmain="${esc(f.id)}" title="Сделать главным">★</button>`:''}<button type="button" data-fmove="${esc(f.id)}" data-d="1" ${i===fs.length-1?'disabled':''} title="Правее">▶</button><button type="button" data-fdel="${esc(f.id)}" title="Удалить">✕</button></div>`:''}</div>`).join('')}
-      ${editing?`<label class="ph ph-add"><input type="file" accept="image/jpeg,image/png,image/webp,image/heic" multiple hidden data-fup="${kind}"><span>+ ${kind==='photo'?'Фото':'Планировка'}</span></label>`:''}</div>`};
+      ${editing?`<label class="ph ph-add"><input type="file" accept="image/jpeg,image/png,image/webp,image/heic" multiple hidden data-fup="${kind}"><span>+ ${kind==='photo'?'Фото':objectImageLabel[kind]}</span></label>`:''}</div>`};
   return `<div class="object-photo-heading"><h3>Фотографии</h3>
       ${c.files.some(f=>f.kind==='photo')?`<a class="like-btn" href="/object-photos?objectId=${encodeURIComponent(o.id)}" download>Скачать все фотографии</a>`:''}</div>${grid('photo')}
-    <h3 style="margin-top:16px">Планировки</h3>${grid('plan')}
+    ${c.o.kind!=='land'||c.files.some(f=>f.kind==='plan')?`<h3 style="margin-top:16px">Планировки</h3>${grid('plan')}`:''}
+    ${countryObject(c.o)||c.files.some(f=>f.kind==='site_plan')?`<h3 style="margin-top:16px">Схемы участка</h3>${grid('site_plan')}`:''}
     <div data-upload-status class="note" role="status"></div>`;
 }
 function contractFilesHtml(c){

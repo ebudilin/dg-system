@@ -5,9 +5,9 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { def, can, ApiError, audit, bump, str, J, P } = require('./api');
 
-const KINDS = { photo: 'Фото', plan: 'Планировка', doc: 'Документ', tpl: 'Шаблон' };
+const KINDS = { photo: 'Фото', plan: 'Планировка', site_plan: 'Схема участка', doc: 'Документ', tpl: 'Шаблон' };
 const DOC_TYPES = { contract: 'Договор с собственником', egrn: 'Выписка ЕГРН', title: 'Правоустанавливающие документы', id: 'Документы собственника', tech: 'Техпаспорт / план БТИ', presentation: 'Презентация с контактами', presentation_clean: 'Презентация без контактов', other: 'Прочее' };
-const MAX = { photo: 15e6, plan: 15e6, doc: 30e6, tpl: 60e6 };
+const MAX = { photo: 15e6, plan: 15e6, site_plan: 15e6, doc: 30e6, tpl: 60e6 };
 const IMG = /^image\/(jpeg|png|webp)$/;
 
 let DIR = null;
@@ -44,7 +44,7 @@ function upload(db, u, q, body) {
   }
   const kind = KINDS[q.get('kind')] ? q.get('kind') : 'doc';
   const mime = str(q.get('mime') || 'application/octet-stream', 100).toLowerCase();
-  if ((kind === 'photo' || kind === 'plan') && !IMG.test(mime)) throw new ApiError('Для фото и планировок нужны файлы JPG, PNG или WebP.');
+  if (['photo', 'plan', 'site_plan'].includes(kind) && !IMG.test(mime)) throw new ApiError('Для фото, планировок и схем нужны файлы JPG, PNG или WebP.');
   if (!body.length) throw new ApiError('Пустой файл.');
   if (body.length > MAX[kind]) throw new ApiError(`Файл больше ${Math.round(MAX[kind] / 1e6)} МБ.`);
   const id = 'f_' + Date.now().toString(36) + crypto.randomBytes(4).toString('hex');

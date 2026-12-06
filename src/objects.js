@@ -49,9 +49,71 @@ const apartmentFields = {
   }
 };
 
+const connection = { connected: 'Подключено', available: 'Можно подключить', no: 'Нет', unknown: 'Неизвестно' };
+const countryFields = {
+  location: {
+    landmark: ['Ориентир', 'text'],
+    settlement: ['Посёлок / СНТ / ДНП', 'text'],
+    road: ['Подъезд к участку', 'text'],
+    transport: ['Транспорт', { paved: 'Асфальтированная дорога', bus: 'Остановка', rail: 'Железнодорожная станция' }, 'multi'],
+    nearby: ['Инфраструктура', { shop: 'Магазин', pharmacy: 'Аптека', preschool: 'Детский сад', school: 'Школа' }, 'multi']
+  },
+  house: {
+    subtype: ['Вид дома', { house: 'Дом', dacha: 'Дача', cottage: 'Коттедж', townhouse: 'Таунхаус' }],
+    yearRound: ['Для постоянного проживания', yesNo],
+    completion: ['Готовность', { built: 'Построен', unfinished: 'Недостроен', ordered: 'Построим на заказ' }],
+    condition: ['Состояние дома', { habitable: 'Можно жить', repairs: 'Нужен ремонт', unfinished: 'Нужно достроить', major: 'Нужен капремонт или под снос' }],
+    bedrooms: ['Количество спален', 'number']
+  },
+  land: {
+    landArea: ['Площадь участка, сот.', 'decimal'],
+    landCategory: ['Категория земель по документам', 'text'],
+    permittedUse: ['Вид разрешённого использования', 'text'],
+    terrain: ['Рельеф', 'text']
+  },
+  utilities: {
+    electricity: ['Электричество', connection],
+    power: ['Мощность, кВт', 'decimal'],
+    gas: ['Газ', { ...connection, boundary: 'По границе участка', tank: 'Газгольдер' }],
+    water: ['Водоснабжение', connection],
+    waterType: ['Источник воды', { mains: 'Центральное', borehole: 'Скважина', well: 'Колодец' }],
+    sewer: ['Канализация', connection],
+    sewerType: ['Тип канализации', { mains: 'Центральная', septic: 'Септик', pit: 'Выгребная яма' }],
+    internet: ['Интернет', connection],
+    internetType: ['Тип интернета', 'text']
+  },
+  amenities: {
+    heating: ['Источники отопления', { centralGas: 'Центральное газовое', centralCoal: 'Центральное угольное', central: 'Центральное', gas: 'Автономное газовое', electric: 'Электрическое', stove: 'Печь', fireplace: 'Камин', diesel: 'Жидкотопливный котёл', solid: 'Твердотопливный котёл', other: 'Другое' }, 'multi'],
+    heatingAvailability: ['Есть отопление', yesNo],
+    indoorBaths: ['Санузлов в доме', 'number'],
+    outdoorBath: ['Санузел на улице', yesNo],
+    houseParking: ['Парковка', { garage: 'Гараж', space: 'Парковочное место', no: 'Нет', unknown: 'Неизвестно' }],
+    amenities: ['Удобства', { terrace: 'Терраса / веранда', cellar: 'Погреб', pool: 'Бассейн', sauna: 'Баня / сауна', security: 'Охрана', wifi: 'Wi-Fi', tv: 'Телевидение' }, 'multi']
+  },
+  description: { adTitle: ['Заголовок объявления', 'text'] },
+  media: {
+    videoUrl: ['Ссылка на видео', 'url'],
+    tourUrl: ['Ссылка на 3D-тур', 'url']
+  },
+  price: {
+    mortgage: ['Возможна ипотека', yesNo, 'sale'],
+    installments: ['Возможна рассрочка', yesNo, 'sale'],
+    brokerBonus: ['Бонус посреднику, ₽', 'decimal', 'sale']
+  },
+  publication: {
+    avitoLand: ['Авито · Категория земель', 'text'],
+    cianLand: ['Циан · Статус участка', { izhs: 'ИЖС', dnp: 'ДНП', garden: 'Садоводство', farm: 'Фермерское хозяйство', lph: 'ЛПХ' }]
+  },
+  houseDocuments: { houseCadastral: ['Кадастровый номер дома', 'text'] }
+};
+
+const countryKinds = ['country_house', 'land'];
+const locationLabel = o => o.address?.trim() || (countryKinds.includes(o.kind) ? o.country?.landmark?.trim() : '') || '';
+
 const D = {
   apartmentFields,
-  kinds: { flat: 'Квартира', house: 'Дом / участок', office: 'Офис', gab: 'ГАБ', retail: 'Торговое помещение', warehouse: 'Склад / производство', lot: 'Лот застройщика', other: 'Другое' },
+  countryFields,
+  kinds: { flat: 'Квартира', country_house: 'Дом', land: 'Участок', house: 'Дом / участок', office: 'Офис', gab: 'ГАБ', retail: 'Торговое помещение', warehouse: 'Склад / производство', lot: 'Лот застройщика', other: 'Другое' },
   status: { draft: 'Черновик', active: 'Активный', paused: 'Остановлен', deposit: 'Задаток / бронь', failed: 'Срыв', sold: 'Реализован' },
   sources: ['Сарафан', 'Яндекс Карты', 'Заявка на сайте', 'Реклама', 'Повторный клиент', 'Партнёр / агент'],
   ownershipBasis: ['Договор купли-продажи', 'ДДУ', 'Договор уступки', 'Наследство', 'Дарение', 'Приватизация', 'Мена', 'Решение суда', 'Выплаченный пай', 'Другое'],
@@ -206,13 +268,19 @@ function cleanApartmentFields(input, previous) {
   for (const key of ['adPhone', 'adContact', 'contactMode', 'saleDetails']) {
     if (Object.hasOwn(previous || {}, key)) clean[key] = previous[key];
   }
-  for (const fields of Object.values(apartmentFields)) {
+  return { ...clean, ...cleanExtraFields(apartmentFields, values) };
+}
+
+function cleanExtraFields(schema, values) {
+  const clean = {};
+  for (const fields of Object.values(schema)) {
     for (const [key, [, type, mode]] of Object.entries(fields)) {
       if (!Object.hasOwn(values, key)) continue;
       const value = values[key];
       if (mode?.endsWith('multi')) clean[key] = multi(value, type);
       else if (typeof type === 'object') clean[key] = pick(value, type, '');
       else if (type === 'number') clean[key] = value !== '' && value != null && Number.isInteger(Number(value)) && Number(value) >= 0 ? Number(value) : '';
+      else if (type === 'decimal') clean[key] = value !== '' && value != null && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : '';
       else if (type === 'url') clean[key] = /^https?:\/\//i.test(value || '') ? str(value, 1000).trim() : '';
       else clean[key] = str(value, 200).trim();
     }
@@ -245,6 +313,7 @@ function cleanObject(db, o, prev) {
     maxChatUrl: Object.hasOwn(o, 'maxChatUrl') ? cleanMaxChatUrl(o.maxChatUrl) : (p.maxChatUrl || ''),
     work: cleanWork(o.work, p.work),
     apartment: cleanApartmentFields(o.apartment, p.apartment),
+    country: cleanExtraFields(countryFields, { ...p.country, ...o.country }),
     publicationHandoff: p.publicationHandoff || null,
     // договор с собственником
     contractStatus: pick(o.contractStatus ?? p.contractStatus ?? (isDate(o.contractDate) ? 'signed' : ''), { signed: true, unsigned: true }, ''),
@@ -280,11 +349,12 @@ function addEvent(db, u, text, objectId, clientId) {
 const money = n => (n === '' || n == null) ? '—' : new Intl.NumberFormat('ru-RU').format(Math.round(+n)) + ' ₽';
 
 def('saveObject', 'crm_w', (db, u, o, newOwners) => {
-  if (!o || !(String(o.title || '').trim() || String(o.address || '').trim())) throw new ApiError('Укажите название или адрес объекта.');
+  if (!o) throw new ApiError('Укажите объект.');
   let saved;
   tx(db, () => {
     const prevRow = o.id ? db.prepare('SELECT data FROM objects WHERE id=?').get(str(o.id, 64)) : null;
     const prev = prevRow ? P(prevRow.data) : null;
+    if (o.kind === 'house' && prev?.kind !== 'house') throw new ApiError('Выберите «Дом» или «Участок».');
     // новые собственники — создаём карточки контрагентов
     const owners = Array.isArray(o.owners) ? o.owners.slice() : [];
     for (const n of (Array.isArray(newOwners) ? newOwners : [])) {
@@ -295,6 +365,7 @@ def('saveObject', 'crm_w', (db, u, o, newOwners) => {
       owners.push(cp.id);
     }
     const x = cleanObject(db, Object.assign({}, o, { owners }), prev);
+    if (!x.title && !locationLabel(x)) throw new ApiError('Укажите название, адрес или ориентир объекта.');
     db.prepare('INSERT INTO objects(id,updated_at,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at, data=excluded.data').run(x.id, x.updatedAt, J(x));
     if (!prev) addEvent(db, u, `Объект добавлен, статус: ${D.status[x.status]}`, x.id, x.ownerId);
     else {
@@ -319,7 +390,7 @@ def('handoffObjectPublication', 'crm_w', (db, u, id, assigneeId) => {
     const row = db.prepare('SELECT data FROM objects WHERE id=?').get(str(id, 64));
     if (!row) throw new ApiError('Объект не найден.');
     const o = P(row.data);
-    if (o.kind !== 'flat' || o.offer === 'rent') throw new ApiError('Передача пока доступна для продажи квартир.');
+    if (!['flat', ...countryKinds].includes(o.kind) || o.offer === 'rent') throw new ApiError('Передача доступна для продажи квартир, домов и участков.');
     if (['paused', 'failed', 'sold'].includes(o.status)) throw new ApiError('Возобновите работу с объектом перед передачей.');
     const recipient = db.prepare("SELECT id, name FROM users WHERE id=? AND active=1 AND role IN ('owner','staff')").get(Number(assigneeId));
     if (!recipient) throw new ApiError('Выберите сотрудника с правом работы в CRM.');
@@ -330,7 +401,7 @@ def('handoffObjectPublication', 'crm_w', (db, u, id, assigneeId) => {
       return;
     }
     const missing = [];
-    if (!String(o.address || '').trim()) missing.push('адрес');
+    if (!locationLabel(o)) missing.push(countryKinds.includes(o.kind) ? 'адрес или ориентир' : 'адрес');
     if (!(Number(o.price) > 0)) missing.push('согласованная цена');
     if (!String(o.description || '').trim()) missing.push('текст объявления');
     if (!db.prepare("SELECT 1 FROM files WHERE object_id=? AND kind='photo' LIMIT 1").get(o.id)) missing.push('фото');
@@ -339,7 +410,7 @@ def('handoffObjectPublication', 'crm_w', (db, u, id, assigneeId) => {
     const at = now();
     const task = crm.saveTaskTx(db, u, {
       objectId: o.id, assigneeId: recipient.id,
-      title: 'Опубликовать на ЦИАН и Авито — ' + (o.address || o.title)
+      title: 'Опубликовать на ЦИАН и Авито — ' + (locationLabel(o) || o.title)
     });
     o.publicationHandoff = { taskId: task.id, recipientId: recipient.id, by: u.id, at };
     o.updatedAt = at;
