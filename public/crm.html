@@ -550,7 +550,13 @@ a.call-open{color:var(--accent);text-decoration:underline dotted;text-underline-
 .object-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
 .object-tile-wrap{position:relative;min-width:0}
 .object-max-chat{display:inline-flex;align-items:center;padding:5px 9px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--accent);font-size:12px;font-weight:700;text-decoration:none}
-.object-tile-wrap>.object-max-chat{position:absolute;top:10px;right:10px;box-shadow:var(--sh-sm)}
+.object-tile-actions{position:absolute;top:10px;right:10px;display:grid;justify-items:end;gap:6px}
+.object-tile-actions>*{box-shadow:var(--sh-sm)}
+button.object-task-badge{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.object-task-badge svg{width:15px;height:15px;flex:none}
+.object-table-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#object-task-list{scroll-margin-top:16px}
+.task-publication-link{margin-top:5px}
 .object-max-chat:hover,.object-max-chat:focus-visible{border-color:var(--accent);text-decoration:underline}
 button.object-tile{display:flex;flex-direction:column;align-items:stretch;width:100%;height:100%;padding:0;gap:0;overflow:hidden;text-align:left;white-space:normal;border-radius:var(--r-lg);background:var(--surface);color:var(--ink);box-shadow:var(--sh-sm)}
 button.object-tile:hover{border-color:var(--accent);box-shadow:var(--sh)}
@@ -830,7 +836,7 @@ const SOURCES=['Рекомендация','Повторный клиент','А�
 const OPEN_STAGES=['new','work','show','talks'];
 
 let D=null, ME=null, version=null, saving=0, dlgCtx=null;
-const V={tab:(location.hash||'').slice(1)||'today', lf:{owner:'',q:'',kind:'',lost:false}, cf:{q:'',type:'',quiet:30,open:true,grp:'clients'}, of:{q:'',section:'',kind:'',offer:'',status:'work',resp:'',view:'tiles'}, tf:{who:'me',done:false,view:'list',q:'',link:''}, df:{q:'',st:'open'}, clf:{view:'todo',mine:false,type:'all',q:''}};
+const V={tab:(location.hash||'').slice(1)||'today', lf:{owner:'',q:'',kind:'',lost:false}, cf:{q:'',type:'',quiet:30,open:true,grp:'clients'}, of:{q:'',section:'',kind:'',offer:'',status:'work',resp:'',view:'tiles'}, tf:{who:'me',done:false,view:'list',q:'',link:'',publication:false}, df:{q:'',st:'open'}, clf:{view:'todo',mine:false,type:'all',q:''}};
 try{if(localStorage.getItem('dg_object_view')==='table')V.of.view='table'}catch(_){}
 try{const tv=localStorage.getItem('dg_task_view');if(tv==='board'||tv==='list')V.tf.view=tv}catch(_){}
 const can=()=>!!ME&&(ME.role==='owner'||ME.role==='staff');
@@ -910,11 +916,16 @@ function render(){
 }
 
 /* ---------- Сегодня ---------- */
+function taskPublicationLink(t){
+  if(V.tab!=='tasks'||!V.tf.publication||t.done)return '';
+  return `<button type="button" class="ghost task-publication-link" data-open-object="${esc(t.objectId)}" data-object-pane="adlinks">К объявлениям</button>`;
+}
+
 function taskRow(t,objectTask=false){
   const late=t.due&&t.due<today();
   const link=t.leadId&&lead(t.leadId)?'Заявка: '+lead(t.leadId).title:t.clientId&&cl(t.clientId)?'Клиент: '+clName(t.clientId):t.dealId&&deal(t.dealId)?'Сделка: '+dealName(deal(t.dealId)):t.objectId&&obj(t.objectId)?'Объект: '+objName(obj(t.objectId)):'';
   return `<div class="trow ${t.done?'done':''}"><input type="checkbox" data-done="${esc(t.id)}" ${t.done?'checked':''} ${can()?'':'disabled'} aria-label="Выполнено">
-    <div class="tt" data-open-task="${esc(t.id)}"><b>${esc(t.title)}</b><div class="m">${objectTask===true?`<span class="object-task-assignee">Исполнитель · ${esc(uName(t.assigneeId)||'Не указан')}</span>`:esc([link,V.tf.who==='all'||V.tab!=='tasks'||t.assigneeId!==ME.id?taskWho(t):''].filter(Boolean).join(' · '))}</div></div>
+    <div class="tt" data-open-task="${esc(t.id)}"><b>${esc(t.title)}</b><div class="m">${objectTask===true?`<span class="object-task-assignee">Исполнитель · ${esc(uName(t.assigneeId)||'Не указан')}</span>`:esc([link,V.tf.who==='all'||V.tab!=='tasks'||t.assigneeId!==ME.id?taskWho(t):''].filter(Boolean).join(' · '))}</div>${taskPublicationLink(t)}</div>
     <div class="due ${late&&!t.done?'late':''}">${esc(dueLbl(t))}</div></div>`}
 function objLast(o,k){const oc=(D.objContact||{})[o.id]||{};if(k==='owner_report')return oc.report||0;return Math.max(oc.call||0,oc.report||0,...(o.owners||[]).map(id=>lastC(id)))}
 function objReminders(){
@@ -1027,7 +1038,8 @@ function vTasks(){
   const f=V.tf,td=today(),who=t=>f.who==='all'||isMine(t);
   f.view=f.view||'list';f.q=f.q||'';f.link=f.link||'';f.due=f.due||'';
   const q=f.q.trim().toLowerCase();
-  const match=t=>who(t)&&(!f.link||(f.link==='lead'?t.leadId:f.link==='deal'?t.dealId:f.link==='object'?t.objectId:f.link==='client'?t.clientId:!t.leadId&&!t.dealId&&!t.objectId&&!t.clientId))&&(!q||[t.title,t.note,taskWho(t),taskLink(t)].join(' ').toLowerCase().includes(q));
+  const publicationIds=f.publication?new Set(D.objects.map(o=>o.publicationHandoff?.taskId).filter(Boolean)):null;
+  const match=t=>who(t)&&(!publicationIds||publicationIds.has(t.id))&&(!f.link||(f.link==='lead'?t.leadId:f.link==='deal'?t.dealId:f.link==='object'?t.objectId:f.link==='client'?t.clientId:!t.leadId&&!t.dealId&&!t.objectId&&!t.clientId))&&(!q||[t.title,t.note,taskWho(t),taskLink(t)].join(' ').toLowerCase().includes(q));
   const open=D.tasks.filter(t=>!t.done&&match(t)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.time||'').localeCompare(b.time||''));
   const done=D.tasks.filter(t=>t.done&&match(t)).sort((a,b)=>(b.doneAt||b.updatedAt||0)-(a.doneAt||a.updatedAt||0));
   const late=open.filter(t=>t.due&&t.due<td).length,todayN=open.filter(t=>t.due===td).length,week=open.filter(t=>t.due&&t.due<=addDays(td,7)).length;
@@ -1037,6 +1049,7 @@ function vTasks(){
     <div class="seg" role="group" aria-label="Вид задач"><button data-task-view="list" aria-pressed="${f.view==='list'}">Список</button><button data-task-view="board" aria-pressed="${f.view==='board'}">Канбан</button></div>
     <label class="f grow"><span>Поиск</span><input id="tf-q" value="${esc(f.q)}" placeholder="Название, клиент, объект"></label>
     <label class="f"><span>Связь</span><select id="tf-link">${opt([['','Все задачи'],['lead','По заявкам'],['deal','По сделкам'],['object','По объектам'],['client','По клиентам'],['none','Без связи']],f.link)}</select></label>
+    <label class="checks" style="align-self:center"><label><input type="checkbox" id="tf-publication" ${f.publication?'checked':''}> На публикацию</label></label>
     <label class="checks" style="align-self:center"><label><input type="checkbox" id="tf-done" ${f.done?'checked':''}> Выполненные</label></label></div>`;
   if(f.view==='board'){
     const buckets=[['overdue','Просрочено',t=>t.due&&t.due<td],['today','Сегодня',t=>t.due===td],['tomorrow','Завтра',t=>t.due===addDays(td,1)],['week','На неделе',t=>t.due>addDays(td,1)&&t.due<=addDays(td,7)],['later','Позже',t=>t.due>addDays(td,7)],['none','Без срока',t=>!t.due]];
@@ -1045,12 +1058,12 @@ function vTasks(){
   }else{
     const groups=[['Просрочено',t=>t.due&&t.due<td],['Сегодня',t=>t.due===td],['Завтра',t=>t.due===addDays(td,1)],['На неделе',t=>t.due>addDays(td,1)&&t.due<=addDays(td,7)],['Позже',t=>t.due>addDays(td,7)],['Без срока',t=>!t.due]];
     let any=false;for(const [g,fn] of groups){const it=open.filter(fn);if(!it.length)continue;any=true;h+=`<div class="grp ${g==='Просрочено'?'neg':''}">${g} · ${it.length}</div><div class="box tlist">${it.map(taskRow).join('')}</div>`}
-    if(!any)h+='<div class="card empty">Открытых задач нет.</div>';
+    if(!any)h+=`<div class="card empty">${f.publication?'Открытых задач на публикацию нет.':'Открытых задач нет.'}</div>`;
   }
   if(f.done)h+=`<div class="grp">Выполненные · ${done.length}</div><div class="box tlist">${done.length?done.map(taskRow).join(''):'<div class="empty">Нет выполненных задач.</div>'}</div>`;
   return h}
 function taskLink(t){return t.leadId&&lead(t.leadId)?'Заявка: '+lead(t.leadId).title:t.dealId&&deal(t.dealId)?'Сделка: '+dealName(deal(t.dealId)):t.objectId&&obj(t.objectId)?'Объект: '+objName(obj(t.objectId)):t.clientId&&cl(t.clientId)?'Клиент: '+clName(t.clientId):''}
-function taskCard(t){const late=t.due&&t.due<today(),link=taskLink(t);return `<article class="task-card" draggable="${can()?'true':'false'}" data-task-id="${esc(t.id)}" data-open-task="${esc(t.id)}"><div class="task-card-top">${can()?`<input type="checkbox" data-done="${esc(t.id)}" aria-label="Выполнить">`:''}<b>${esc(t.title)}</b></div>${link?`<div class="task-link">${esc(link)}</div>`:''}${t.note?`<div class="task-note">${esc(t.note.slice(0,120))}</div>`:''}<footer><span class="task-date ${late?'late':t.due===today()?'today':''}">${t.due?esc(dFmt(t.due)):'Без срока'}${t.time?' · '+esc(t.time):''}</span><span>${esc(uName(t.assigneeId)||'—')}</span></footer></article>`}
+function taskCard(t){const late=t.due&&t.due<today(),link=taskLink(t);return `<article class="task-card" draggable="${can()?'true':'false'}" data-task-id="${esc(t.id)}" data-open-task="${esc(t.id)}"><div class="task-card-top">${can()?`<input type="checkbox" data-done="${esc(t.id)}" aria-label="Выполнить">`:''}<b>${esc(t.title)}</b></div>${link?`<div class="task-link">${esc(link)}</div>`:''}${t.note?`<div class="task-note">${esc(t.note.slice(0,120))}</div>`:''}${taskPublicationLink(t)}<footer><span class="task-date ${late?'late':t.due===today()?'today':''}">${t.due?esc(dFmt(t.due)):'Без срока'}${t.time?' · '+esc(t.time):''}</span><span>${esc(uName(t.assigneeId)||'—')}</span></footer></article>`}
 async function moveTask(id,bucket){const t=D.tasks.find(x=>x.id===id);if(!t||!can())return;const td=today(),due={overdue:addDays(td,-1),today:td,tomorrow:addDays(td,1),week:addDays(td,4),later:addDays(td,14),none:''}[bucket];if(due==null||t.due===due)return;
   try{await run('saveTask',Object.assign({},t,{due}));toast('Срок задачи обновлён')}catch(_){render()}}
 
@@ -1132,7 +1145,13 @@ function catalogAgentPhones(){
   return phones;
 }
 
-function objectTile(o, OD, agentPhones){
+function objectTaskBadge(o,count){
+  const label=`Открытые задачи · ${count} · ${objName(o)}`;
+  return `<button type="button" class="object-task-badge" data-open-object="${esc(o.id)}" data-object-pane="hist" aria-label="${esc(label)}" title="${esc(label)}">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="m5 8 2 2 4-4"/></svg>${count}</button>`;
+}
+
+function objectTile(o, OD, agentPhones, taskCount){
   const cover=D.objectCovers?.[o.id];
   const image=cover?'<img loading="lazy" decoding="async" src="/files/'+encodeURIComponent(cover.id)+(cover.thumb?'/thumb':'')+'" alt="">':'';
   const rooms=o.kind==='land'?'':o.rooms==='studio'?'Студия':o.rooms==='free'?'Свободная планировка':o.rooms?o.rooms+' комн.':'';
@@ -1159,7 +1178,7 @@ function objectTile(o, OD, agentPhones){
       </span>
       <span class="ochip os-${esc(o.status)}">${esc(OD.status[o.status]||o.status||'Статус не указан')}</span>
     </span>
-  </button>${objectMaxChatLink(o.maxChatUrl)}</div>`;
+  </button><div class="object-tile-actions">${objectTaskBadge(o,taskCount)}${objectMaxChatLink(o.maxChatUrl)}</div></div>`;
 }
 function vObjects(){
   const f=V.of,q=f.q.trim().toLowerCase(),OD=D.dict.obj;
@@ -1185,6 +1204,10 @@ function vObjects(){
       `<button type="button" id="object-view-${key}" data-object-view="${key}" aria-pressed="${f.view===key}">${label}</button>`).join('')}</div></div>`;
   if(!list.length)return h+`<div class="card empty">${D.objects.length?'По фильтру ничего нет.':'Объектов пока нет. Добавьте первый кнопкой «+ Объект».'}</div>`;
   const agentPhones=f.view==='tiles'?catalogAgentPhones():null;
+  const taskCounts=new Map();
+  for(const task of D.tasks){
+    if(task.objectId&&!task.done)taskCounts.set(task.objectId,(taskCounts.get(task.objectId)||0)+1);
+  }
   const grouped=new Map();
   for(const o of list){
     const key=objectOffer(o)+'/'+objectKind(o);
@@ -1199,7 +1222,7 @@ function vObjects(){
       .map(([k,label]) => ads[k]
         ? `<a class="ad-mini" href="${esc(ads[k])}" target="_blank" rel="noopener" data-ad-link title="Объявление на ${label}">${label}</a>`
         : `<span class="ad-mini off" title="Не размещено на ${label}">${label}</span>`).join('');
-    return `<tr class="click" data-open-object="${esc(o.id)}"><td>${objectOfferBadge(o)} <b>${esc(objName(o))}</b><div class="muted" style="font-size:12px">${esc([o.kind?OD.kinds[o.kind]:'',o.title?objectLocation(o):'',o.metro?'м. '+o.metro:''].filter(Boolean).join(' · '))}</div><div class="object-id">${esc(objectIdentity(o))}</div><div class="ad-minis">${adLinks}</div>${cw?`<div class="neg" style="font-size:12px">${esc(cw)}</div>`:''}</td>
+    return `<tr class="click" data-open-object="${esc(o.id)}"><td>${objectOfferBadge(o)} <b>${esc(objName(o))}</b><div class="muted" style="font-size:12px">${esc([o.kind?OD.kinds[o.kind]:'',o.title?objectLocation(o):'',o.metro?'м. '+o.metro:''].filter(Boolean).join(' · '))}</div><div class="object-id">${esc(objectIdentity(o))}</div><div class="object-table-actions"><div class="ad-minis">${adLinks}</div>${objectTaskBadge(o,taskCounts.get(o.id)||0)}</div>${cw?`<div class="neg" style="font-size:12px">${esc(cw)}</div>`:''}</td>
       <td><span class="ochip os-${o.status}">${esc(OD.status[o.status]||o.status)}</span></td><td>${esc(uName(o.responsibleId)||'—')}</td>
       <td class="r num">${(()=>{const h=o.priceHistory||[],st=h.length&&(h[0].price!=null?h[0].price:h[0].from);return st&&o.price&&+o.price<+st?`<span class="neg" title="Стартовая цена ${money(st)}">↓${Math.round((st-o.price)/st*100)}% </span>`:''})()}${money(o.price)}${ppm?`<div class="muted" style="font-size:11px">${NF.format(ppm)} ₽/${objectAreaUnit(o)}</div>`:''}</td>
       <td class="r num">${objectAreaText(o)}</td>
@@ -1219,7 +1242,7 @@ function vObjects(){
         items.sort((a,b)=>(a.title||a.address||'').localeCompare(b.title||b.address||'','ru'));
         h+=`<h4 class="grp">${esc(OD.kinds[kind])} · ${items.length}</h4>`;
         if(f.view==='tiles'){
-          h+=`<div class="object-grid">${items.map(o=>objectTile(o,OD,agentPhones)).join('')}</div>`;
+          h+=`<div class="object-grid">${items.map(o=>objectTile(o,OD,agentPhones,taskCounts.get(o.id)||0)).join('')}</div>`;
           continue;
         }
         h+=`<div class="tbl-wrap"><table class="obj-tbl"><colgroup><col><col style="width:128px"><col style="width:168px"><col style="width:150px"><col style="width:96px"><col style="width:126px"><col style="width:112px"><col style="width:136px"></colgroup><thead><tr><th>Объект</th><th>Статус</th><th>Ответственный</th><th class="r">Цена</th><th class="r">Площадь</th><th class="r">В экспозиции</th><th class="r">Обращения</th><th class="r">Готовность</th></tr></thead>
@@ -1329,7 +1352,7 @@ function objectTaskList(objectId,status='active'){
 // боковая панель: задачи и история
 function sidePanel(link){
   const ts=link.objectId?[]:openTasks(t=>Object.entries(link).some(([k,v])=>v&&t[k]===v));
-  return `<div class="side"><div class="card"><h3>Задачи</h3>${link.objectId?`<div id="object-task-list">${objectTaskList(link.objectId,dlgCtx.taskStatus)}</div>`:ts.length?`<div class="box tlist" style="margin-bottom:8px">${ts.map(taskRow).join('')}</div>`:'<p class="muted" style="margin:0 0 8px;font-size:13px">Открытых задач нет.</p>'}
+  return `<div class="side"><div class="card"><h3>Задачи</h3>${link.objectId?`<div id="object-task-list" tabindex="-1">${objectTaskList(link.objectId,dlgCtx.taskStatus)}</div>`:ts.length?`<div class="box tlist" style="margin-bottom:8px">${ts.map(taskRow).join('')}</div>`:'<p class="muted" style="margin:0 0 8px;font-size:13px">Открытых задач нет.</p>'}
        ${can()&&link.objectId?`<button type="button" class="primary" data-object-new-task>+ Создать задачу</button>`:can()?`<div class="addnote"><input id="st-title" placeholder="Следующий шаг: позвонить, показ…"><div class="r"><input id="st-due" type="date" value="${today()}"><select id="st-who">${usersOpt(ME.id)}</select><button type="button" data-side-task>+</button></div></div>`:''}</div>
     <div class="card"><h3>История</h3>${can()?`<div class="addnote"><div class="r"><select id="nt-type">${opt(Object.entries(D.dict.actTypes).filter(([k])=>k!=='event'),'call')}</select><input type="datetime-local" id="nt-at" value="${nowLocal()}" max="${nowLocal()}" title="Когда это было" aria-label="Когда это было"></div><textarea id="nt-text" rows="2" placeholder="Что обсудили, договорённости…"></textarea><div class="r" style="justify-content:flex-end"><button type="button" data-add-note>Добавить запись</button></div></div>`:''}
       <div class="feed" id="feed"><p class="muted" style="font-size:13px">Загружаю…</p></div></div></div>`}
@@ -1399,12 +1422,16 @@ function openObject(o,pane){
   Object.keys(OD.recurring||{}).forEach(k=>{if(!x.tips.some(t=>t.key===k)){const d=OD.tips.find(t=>t[0]===k);if(d)x.tips.push({key:k,title:d[1],done:false,taskId:''})}});
   if(!Array.isArray(x.priceHistory))x.priceHistory=[];
   ['owners','expenses','windows','yard','parking'].forEach(k=>{if(!Array.isArray(x[k]))x[k]=[]});
-  const ctx={kind:'object',hash,taskStatus:samePage?objectPage.taskStatus:'active',orig:o||null,o:x,pane:pane||'main',mode:o?'view':'edit',newOwners:[],inq:null,files:null,feed:o?{objectId:o.id}:null,draw:drawObject};
+  const ctx={kind:'object',hash,taskStatus:pane==='hist'?'active':samePage?objectPage.taskStatus:'active',orig:o||null,o:x,pane:pane||'main',mode:o?'view':'edit',newOwners:[],inq:null,files:null,feed:o?{objectId:o.id}:null,draw:drawObject};
   ctx.refresh=()=>{if(ctx.orig){const current=obj(ctx.orig.id);if(current)ctx.orig=current}};
   showObjectPage(ctx);
   render();
   if(o){loadInq();loadFiles()}
-  if(!samePage){window.scrollTo(0,0);$('#object-page-heading')?.focus({preventScroll:true})}
+  if(pane==='hist'){
+    const list=$('#object-task-list');
+    list?.focus({preventScroll:true});
+    list?.scrollIntoView({block:'start'});
+  }else if(!samePage){window.scrollTo(0,0);$('#object-page-heading')?.focus({preventScroll:true})}
 }
 function openObjectRoute(){
   const match=location.hash.match(/^#object\/([^/]+)$/);
@@ -2249,7 +2276,7 @@ app.addEventListener('click',e=>{
   if(e.target.closest('[data-ad-link]'))return; // ссылка на объявление — открываем её, а не карточку
   const o=e.target.closest('[data-open-lead],[data-open-client],[data-open-object],[data-open-deal],[data-open-task]');if(!o||e.target.closest('input[type=checkbox],select'))return;
   if(o.dataset.openLead)openLead(lead(o.dataset.openLead));else if(o.dataset.openClient)openClient(cl(o.dataset.openClient));
-  else if(o.dataset.openObject)openObject(obj(o.dataset.openObject));else if(o.dataset.openDeal)openDeal(deal(o.dataset.openDeal));
+  else if(o.dataset.openObject)openObject(obj(o.dataset.openObject),o.dataset.objectPane);else if(o.dataset.openDeal)openDeal(deal(o.dataset.openDeal));
   else if(o.dataset.openTask)openTask(D.tasks.find(x=>x.id===o.dataset.openTask));
 });
 app.addEventListener('error',e=>{
@@ -2268,6 +2295,7 @@ app.addEventListener('change',e=>{const t=e.target;
   const map={'lf-owner':['lf','owner'],'lf-kind':['lf','kind'],'cf-type':['cf','type'],'cf-quiet':['cf','quiet'],'of-kind':['of','kind'],'of-offer':['of','offer'],'of-status':['of','status'],'of-resp':['of','resp'],'tf-link':['tf','link'],'cl-type':['clf','type']};
   if(map[t.id]){V[map[t.id][0]][map[t.id][1]]=t.value;render();return}
   if(t.id==='lf-lost'){V.lf.lost=t.checked;render();return}
+  if(t.id==='tf-publication'){V.tf.publication=t.checked;render();$('#tf-publication')?.focus();return}
   if(t.id==='tf-done'){V.tf.done=t.checked;render();return}
 });
 app.addEventListener('input',e=>{const t=e.target,map={'lf-q':'lf','cf-q':'cf','of-q':'of','df-q':'df','tf-q':'tf','cl-q':'clf'};if(map[t.id]){V[map[t.id]].q=t.value;render()}});
