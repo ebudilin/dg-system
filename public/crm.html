@@ -550,7 +550,8 @@ a.call-open{color:var(--accent);text-decoration:underline dotted;text-underline-
 .object-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
 .object-tile-wrap{position:relative;min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--sh-sm)}
 .object-tile-wrap:hover{border-color:var(--accent);box-shadow:var(--sh)}
-.object-max-chat{display:inline-flex;align-items:center;padding:5px 9px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--accent);font-size:12px;font-weight:700;text-decoration:none}
+.object-max-chat{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid #1759d5;border-radius:var(--r-sm);background:#1759d5;color:#fff;font-size:12px;font-weight:700;text-decoration:none}
+.object-max-chat img{width:16px;height:16px;flex:none}
 .object-tile-wrap>.object-task-badge{position:absolute;top:10px;right:10px;box-shadow:var(--sh-sm)}
 button.object-task-badge{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;background:#ffc83d;border-color:#ffc83d;color:#292000}
 button.object-task-badge:hover,button.object-task-badge:focus-visible{background:#ffda6d;border-color:#806000;color:#292000}
@@ -559,7 +560,8 @@ button.object-task-badge:hover,button.object-task-badge:focus-visible{background
 .object-table-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #object-task-list{scroll-margin-top:16px}
 .task-publication-link{margin-top:5px}
-.object-max-chat:hover,.object-max-chat:focus-visible{border-color:var(--accent);text-decoration:underline}
+.object-max-chat:hover,.object-max-chat:focus-visible{background:#1247ae;border-color:#1247ae;color:#fff;text-decoration:underline}
+.object-max-chat:focus-visible{outline:2px solid #1759d5;outline-offset:2px}
 button.object-tile{display:flex;flex-direction:column;align-items:stretch;width:100%;flex:1;padding:0;gap:0;overflow:hidden;text-align:left;white-space:normal;border:0;border-radius:var(--r-lg) var(--r-lg) 0 0;background:var(--surface);color:var(--ink)}
 .object-tile:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .object-cover{position:relative;display:grid;place-items:center;aspect-ratio:16/10;background:var(--sunk);color:var(--muted)}
@@ -610,7 +612,6 @@ button.object-tile{display:flex;flex-direction:column;align-items:stretch;width:
 :root[data-theme="dark"] #object-page .object-status.os-sold{--oc:#b9a3ee;--ob:#2a2140}
 #object-page .object-offer-badge{font-size:14px;border:1px solid var(--object-border)}
 #object-page .object-max-chat,#object-page .ohead-r button{min-height:44px;padding:9px 14px;font-size:15px;border-radius:9px}
-#object-page .object-max-chat{align-items:center;color:var(--object-accent);border-color:var(--object-border)}
 #object-page button.primary{background:var(--object-accent);color:var(--object-accent-ink);border-color:var(--object-accent)}
 #object-page button.primary:hover{box-shadow:0 0 0 3px var(--object-tint)}
 #object-page :is(a,button,input,textarea,select):focus-visible{outline:2px solid var(--object-accent);outline-offset:3px}
@@ -1135,7 +1136,7 @@ function objectMaxChatLink(link){
   try{
     const url=new URL(link);
     if(url.protocol!=='https:'||!['max.ru','web.max.ru'].includes(url.host)||url.username||url.password)return '';
-    return `<a class="object-max-chat" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">Чат в MAX</a>`;
+    return `<a class="object-max-chat" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer"><img src="/max-mark-white.png" width="16" height="16" alt="">Чат в MAX</a>`;
   }catch(_){return ''}
 }
 function catalogAgentPhones(){

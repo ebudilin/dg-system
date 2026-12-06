@@ -157,6 +157,7 @@ async function handle(req, res) {
     return send(res, 200, page('finance.html'), 'text/html; charset=utf-8');
   }
 
+  if (p === '/max-mark-white.png' && req.method === 'GET') return send(res, 200, page('max-mark-white.png'), 'image/png');
   if (p === '/favicon.ico') return send(res, 204, '');
 
   // реквизиты: страница для просмотра и PDF — доступны только вошедшим сотрудникам
