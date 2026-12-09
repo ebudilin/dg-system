@@ -2788,7 +2788,7 @@ function inqList(){const c=dlgCtx;if(!c.inq)return '<p class="muted">Загру�
     ${s.map(q=>{const last=(q.calls||[]).find(x=>x.rec);return `<tr class="click" data-inq-open="${esc(q.id)}"><td class="num">${dtFmt(q.lastContactAt||q.at)}<div class="muted" style="font-size:11px">${esc(q.channel||'')}</div></td>
       <td><b>${esc(inquiryName(q)||'—')}</b><div class="num">${esc(q.phone)}</div>${whoChip(q)}</td>
       <td>${stChip(q)}${q.reason?`<div class="muted" style="font-size:12px">${esc(q.reason)}</div>`:''}${q.leadId?'<div class="pos" style="font-size:12px">заявка на подбор</div>':q.who!=='agent'&&D.dict.obj.inqClosed.includes(q.stage)&&q.svc!=='refused'?'<div class="warn" style="font-size:12px">предложите подбор</div>':''}</td>
-      <td style="white-space:pre-wrap;min-width:160px;max-width:320px">${esc((q.result||q.note||'').slice(0,240))}<div><button type="button" class="ghost" style="margin-top:5px">История и обсуждение</button></div></td>
+      <td style="white-space:pre-wrap;min-width:160px;max-width:320px">${esc((q.result||q.note||'').slice(0,240))}</td>
       <td class="r">${(q.calls||[]).length||''}${last?` <a class="lnk" href="${esc(last.rec)}" target="_blank" rel="noopener" title="Последняя запись">▶</a>`:''}</td></tr>`}).join('')}
     </tbody></table></div>`}
 
