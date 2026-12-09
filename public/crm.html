@@ -640,7 +640,14 @@ button.object-tile{display:flex;flex-direction:column;align-items:stretch;width:
 #object-page .pane> .fg3{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));margin-bottom:20px}
 #object-page .pane>.fg3>.span2{grid-column:auto}
 #object-page :is(.object-overview-actions,.object-listing-links,.object-photo-heading){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#object-page .object-overview-actions{margin-top:16px}
+#object-page .object-overview-actions{margin-top:12px}
+#object-page .object-overview-marketplaces{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+#object-page .object-overview-marketplace{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 14px;border:1px solid var(--object-border);border-radius:9px;font-size:15px;font-weight:650;color:var(--object-accent);background:var(--surface);text-decoration:none}
+#object-page a.object-overview-marketplace:hover{background:var(--object-tint)}
+#object-page button.object-overview-marketplace:disabled{background:var(--sunk);color:var(--muted);opacity:.65;cursor:default}
+.inquiry-history{display:grid;gap:0}
+.inquiry-history .fi{overflow-wrap:anywhere}
+
 #object-page .object-photo-heading{justify-content:space-between;margin-bottom:12px}
 #object-page .object-photo-heading h3{margin:0}
 #object-page .object-listing-links{margin-bottom:8px}
@@ -901,7 +908,7 @@ const objAddrOpt=sel=>{
 const objectsOpt=sel=>opt([['','— не выбран —'],...D.objects.map(o=>[o.id,objName(o)+(o.status!=='active'?' ('+(D.dict.objStatus[o.status]||'')+')':'')])],sel);
 
 /* ---------- шапка и вкладки ---------- */
-const TABS=()=>[['today','Рабочий стол'],['calls','Звонки и обращения'+(D&&D.newCalls?` <b class="tbadge">${D.newCalls}</b>`:'')],['leads','Заявки'],['tasks','Задачи'],['clients','Клиенты'],['objects','Объекты'],['deals','Сделки'],['kb','Справочник'],...(owner()?[['admin','Доступ']]:[])];
+const TABS=()=>[['today','Рабочий стол'],['calls','Звонки и обращения'+(D&&D.newCalls?` <b class="tbadge">${D.newCalls}</b>`:'')],['objects','Объекты'],['leads','Заявки'],['tasks','Задачи'],['clients','Клиенты'],['deals','Сделки'],['kb','Справочник'],...(owner()?[['admin','Доступ']]:[])];
 const CRM_NAV_SYMBOLS={today:'▦',calls:'☎',leads:'◇',tasks:'✓',clients:'◎',objects:'⌂',deals:'⇄',kb:'≡',admin:'⚙'};
 function renderHead(){
   // переключатель разделов видят только те, кому открыт раздел «Финансы»
@@ -1511,6 +1518,15 @@ function openObjectRoute(){
   toast(id==='new'?'У вас нет прав на создание объекта.':'Объект не найден.');
   return true;
 }
+function openInquiryRoute(){
+  const match=location.hash.match(/^#inquiry\/([^/]+)$/);
+  if(!D||!match)return false;
+  let id;
+  try{id=decodeURIComponent(match[1])}catch(_){return false}
+  goToTab('calls');
+  openInq({discussionId:id});
+  return true;
+}
 async function loadInq(){const c=dlgCtx;if(!c||c.kind!=='object'||!c.orig)return;
   try{c.inq=await api('listInquiries',c.orig.id);if(dlgCtx===c){const el=$('#inq-list');if(el)el.innerHTML=inqList()}}catch(e){toast(e.message)}}
 function chk(name,dict,vals){return `<div class="checks">${Object.entries(dict).map(([k,l])=>`<label><input type="checkbox" name="${name}" data-multi value="${k}" ${(vals||[]).includes(k)?'checked':''}> ${esc(l)}</label>`).join('')}</div>`}
@@ -1609,6 +1625,10 @@ function objectOverview(c,OD){
       <dl>${fields.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}
         <div><dt>Ответственный агент</dt><dd>${esc(uName(x.responsibleId)||'Не назначен')}
           ${phone?`<br><a class="lnk" href="tel:+${phone}">${esc(ph(phone))}</a>`:''}</dd></div></dl>
+      <div class="object-overview-marketplaces">${[['cian','Циан'],['avito','Авито']].map(([key,label])=>{
+        const url=x.ads?.[key]||'';
+        return /^https?:\/\//i.test(url)?`<a class="object-overview-marketplace" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`:`<button type="button" class="object-overview-marketplace" disabled title="Ссылка на объявление не указана">${label}</button>`;
+      }).join('')}</div>
       <div class="object-overview-actions">
         ${objectMaxChatLink(x.maxChatUrl)}
         ${can()&&c.orig?'<button type="button" class="primary" data-new-deal-from-object>Сделка по объекту</button>':''}
@@ -2310,7 +2330,7 @@ window.addEventListener('hashchange',()=>{
   if(!D||location.hash===objectPage?.hash)return;
   if(!mayLeaveObject()){history.pushState(null,'',objectPage.hash);return}
   closeObjectPage();
-  if(openObjectRoute())return;
+  if(openObjectRoute()||openInquiryRoute())return;
   V.tab=location.hash.slice(1)||'today';
   render();
 });
@@ -2669,13 +2689,20 @@ const SHOWN=['shown','thinking','talks','deposit','deal'];
 function inqCallsHtml(cs){if(!cs||!cs.length)return '';
   return `<h3 style="margin:4px 0 6px">Звонки с этого номера</h3><div class="tbl-wrap"><table><tbody>${cs.map(c=>`<tr><td class="num">${dtFmt(c.at)}</td><td>${c.dir==='in'?(c.lost?'<span class="chip out">пропущен</span>':'<span class="chip in">входящий</span>'):'<span class="chip">исходящий</span>'}</td><td class="r num">${c.lost?'':mmss(c.talk)}</td><td>${esc(c.emp||'')}</td><td>${c.rec?`<a class="lnk" href="${esc(c.rec)}" target="_blank" rel="noopener">▶ слушать</a>`:''}</td></tr>`).join('')}</tbody></table></div>`}
 
-function openInq(q,opts){opts=opts||{};
+async function openInq(q,opts){opts=opts||{};
+  if((q?.id||q?.discussionId)&&!opts.loaded){
+    const origin=dlgCtx;
+    try{q=await api('getInquiryContext',q.discussionId||q.id)}
+    catch(e){toast(e.message);return}
+    if(dlgCtx!==origin)return;
+  }
   const x=Object.assign({objectId:'',name:'',phone:'',who:'buyer',agency:'',channel:'',stage:'new',result:'',reason:'',svc:'',note:''},q||{});
   x.showAtL=q&&q.showAt?toLocal(q.showAt):'';
   openDlg({kind:'inq',orig:q&&q.id?q:null,o:x,call:opts.call||null,back:opts.back||null,backLabel:opts.backLabel||'К объекту',fixedObj:!!opts.fixedObj,wide:true,draw:drawInq});
-  if(q&&q.id&&!q.calls)api('getInquiry',q.id).then(r=>{const c=dlgCtx;if(c&&c.kind==='inq'&&c.orig&&c.orig.id===r.id){c.orig.calls=r.calls;const el=$('#iq-calls');if(el)el.innerHTML=inqCallsHtml(r.calls)}}).catch(()=>{})}
+}
 function drawInq(){const c=dlgCtx,x=c.o,q=c.orig,OD=D.dict.obj,o=obj(x.objectId),ro=!can();
   const ld=q&&q.leadId&&lead(q.leadId),client=cl(x.clientId);
+  const discussion=$('#disc-wrap');
   form.innerHTML=`<h2>${q?'Обращение':'Новое обращение'}${o&&c.fixedObj?' — '+esc(objName(o)):''}</h2>
     ${c.call?`<p class="note" style="margin:-6px 0 0">Звонок с ${esc(ph(c.call.phone))}, ${dtFmt(c.call.at)}${c.call.rec?` · <a class="lnk" href="${esc(c.call.rec)}" target="_blank" rel="noopener">▶ запись</a>`:''}</p>`:''}
     <div class="fg">
@@ -2689,7 +2716,8 @@ function drawInq(){const c=dlgCtx,x=c.o,q=c.orig,OD=D.dict.obj,o=obj(x.objectId)
       <label class="f"><span>Что происходит</span><select name="stage">${opt(Object.entries(OD.inqStages),x.stage)}</select></label>
       ${x.stage==='show_set'?`<label class="f"><span>Дата и время показа</span><input type="datetime-local" name="showAtL" value="${esc(x.showAtL)}"></label>`:
         x.stage==='declined'?`<label class="f"><span>Почему не подошёл</span><select name="reason">${opt([['','— выберите —'],...OD.inqDecline.map(s=>[s,s])],x.reason)}</select></label>`:'<div></div>'}
-      <label class="f full"><span>${x.stage==='new'?'Что обсудили':'Итог, впечатления, договорённости'}</span><textarea name="result" rows="3" placeholder="${x.stage==='shown'?'Что понравилось, что смутило, когда даст ответ':'Коротко: о чём договорились'}">${esc(x.result)}</textarea></label>
+      ${q&&x.stage!==q.stage?`<label class="f full"><span>Чем закончился этап «${esc(OD.inqStages[q.stage])}»</span><textarea name="previousStageResult" rows="3" maxlength="3000" placeholder="Итог предыдущего этапа">${esc(x.previousStageResult)}</textarea></label>`:''}
+      <label class="f full"><span>${x.stage==='new'?'Что обсудили':'Итог текущего этапа / обратная связь / следующий шаг'}</span><textarea name="result" rows="3" placeholder="${x.stage==='shown'?'Что понравилось, что смутило, когда даст ответ':'Коротко: о чём договорились'}">${esc(x.result)}</textarea></label>
       ${x.who==='agent'?'':`<label class="f full"><span>Что ищет (для подбора)</span><input name="note" value="${esc(x.note)}" placeholder="Бюджет, район, площадь, сроки, ипотека"></label>`}
     </div>
     ${x.stage==='show_set'?'<p class="note" style="margin:-4px 0 0">Ответственному по объекту поставится задача «Показ» на это время. После показа поменяйте этап на «Показ проведён».</p>':''}
@@ -2698,16 +2726,25 @@ function drawInq(){const c=dlgCtx,x=c.o,q=c.orig,OD=D.dict.obj,o=obj(x.objectId)
       <div class="fg">${ld?`<div class="f full"><span style="font-size:12px;color:var(--muted)">Услуги подбора</span><a class="lnk" data-iq-lead-open="${esc(ld.id)}">Заявка на подбор: ${esc(D.dict.stages[ld.stage])} · ${esc(uName(ld.ownerId)||'')}</a></div>`:
         `<label class="f"><span>Услуги подбора</span><select name="svc">${opt(Object.entries(OD.inqSvc).filter(([k])=>k!=='lead'),x.svc)}</select></label>${q&&can()?'<div class="f" style="justify-content:flex-end"><button type="button" data-iq-tolead>Создать заявку на подбор</button></div>':''}`}</div>`}
     <div id="iq-calls">${q?inqCallsHtml(q.calls):''}</div>
-    ${q?.previous?.length?`<details class="card"><summary>Предыдущие записи · ${q.previous.length}</summary>
-      ${q.previous.map(entry=>`<div class="fi"><div class="h"><span>${stChip(entry)}</span><time>${esc(dtFmt(entry.at))}</time></div>
+    ${q?`<section class="card inquiry-history"><h3>История этапов</h3>
+      ${(q.stageHistory||[]).slice().reverse().map(entry=>`<div class="fi"><div class="h"><span>${stChip(entry)}</span><time>${esc(dtFmt(entry.at))}</time></div>
+        ${entry.by?`<div class="muted">${esc(entry.by)}</div>`:''}
+        ${entry.reason?`<div>${esc(entry.reason)}</div>`:''}
         ${entry.channel?`<div class="muted">${esc(entry.channel)}</div>`:''}
-        ${entry.result||entry.note?`<div class="tx">${esc(entry.result||entry.note)}</div>`:''}</div>`).join('')}</details>`:''}
+        <div class="tx">${esc(entry.result||'Итог не зафиксирован')}</div>
+        ${entry.note?`<div class="muted">${esc(entry.note)}</div>`:''}</div>`).join('')||'<p class="muted">Истории пока нет.</p>'}</section>
+      <section class="card disc-card"><h3>Вопросы и обсуждение обращения</h3><p class="note">Упомяните сотрудника через @, чтобы он получил уведомление и мог ответить здесь.</p><div id="disc-wrap" data-ent="inquiry" data-id="${esc(q.discussionId)}"></div></section>`:''}
     ${q?`<p class="note" style="margin:0">Создано ${dtFmt(q.at)}${q.userName?' · '+esc(q.userName):''}</p>`:''}
     <datalist id="iq-ch">${OD.inqChannels.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
     <div class="acts"><div>${q&&can()?`<button type="button" class="danger" data-iq-del>${c.confirmDel?'Точно удалить?':'Удалить'}</button>`:''}</div>
-      <div><button type="button" data-iq-cancel>${c.back?'← '+esc(c.backLabel):'Отмена'}</button>${ro?'':'<button type="submit" class="primary">Сохранить</button>'}</div></div>`}
+      <div><button type="button" data-iq-cancel>${c.back?'← '+esc(c.backLabel):'Отмена'}</button>${ro?'':'<button type="submit" class="primary">Сохранить</button>'}</div></div>`;
+  const nextDiscussion=$('#disc-wrap');
+  if(discussion?.dataset.ent==='inquiry'&&discussion.dataset.id===nextDiscussion?.dataset.id)nextDiscussion.replaceWith(discussion);
+  discMount();
+}
 async function submitInq(){const c=dlgCtx,x=c.o,q=c.orig;
   const p={id:q?q.id:undefined,objectId:x.objectId,name:x.name,phone:x.phone,who:x.who,agency:x.agency,channel:x.channel,stage:x.stage,result:x.result,reason:x.reason,svc:x.svc,note:x.note,
+    ...(q&&x.stage!==q.stage?{previousStageResult:x.previousStageResult}:{}),
     showAt:x.stage==='show_set'?(x.showAtL?new Date(x.showAtL).getTime():null):(q&&q.showAt)||null};
   if(!p.objectId)return toast('Выберите объект.');
   if(!cl(x.clientId)&&!String(p.name||'').trim()&&!key10(p.phone))return toast('Укажите имя или телефон.');
@@ -2720,7 +2757,15 @@ async function submitInq(){const c=dlgCtx,x=c.o,q=c.orig;
     IQ.list=null;toast(p.stage==='show_set'?'Сохранено, задача на показ поставлена':'Обращение сохранено');
     if(back)back();else render()
   }catch(_){}}
-form.addEventListener('change',e=>{const c=dlgCtx;if(!c||c.kind!=='inq')return;if(['who','stage','objectId'].includes(e.target.name)){readForm();c.draw()}});
+form.addEventListener('change',e=>{const c=dlgCtx;if(!c||c.kind!=='inq')return;if(['who','stage','objectId'].includes(e.target.name)){
+  const oldStage=c.o.stage;
+  readForm();
+  if(e.target.name==='stage'&&c.orig){
+    if(oldStage===c.orig.stage&&c.o.stage!==c.orig.stage){c.o.previousStageResult=c.o.result;c.o.result=''}
+    else if(c.o.stage===c.orig.stage){c.o.result=c.o.previousStageResult||'';delete c.o.previousStageResult}
+  }
+  c.draw();discMount();
+}});
 form.addEventListener('click',async e=>{const c=dlgCtx;if(!c||c.kind!=='inq')return;const b=e.target.closest('button,a');if(!b)return;
   if(b.hasAttribute('data-iq-cancel')){if(c.back)c.back();else dlg.close();return}
   if(b.hasAttribute('data-go-kb')){dlg.close();V.tab='kb';V.kb.sec=b.dataset.goKb;V.kb.art='';history.replaceState(null,'','#kb');render();return}
@@ -2743,7 +2788,7 @@ function inqList(){const c=dlgCtx;if(!c.inq)return '<p class="muted">Загру�
     ${s.map(q=>{const last=(q.calls||[]).find(x=>x.rec);return `<tr class="click" data-inq-open="${esc(q.id)}"><td class="num">${dtFmt(q.lastContactAt||q.at)}<div class="muted" style="font-size:11px">${esc(q.channel||'')}</div></td>
       <td><b>${esc(inquiryName(q)||'—')}</b><div class="num">${esc(q.phone)}</div>${whoChip(q)}</td>
       <td>${stChip(q)}${q.reason?`<div class="muted" style="font-size:12px">${esc(q.reason)}</div>`:''}${q.leadId?'<div class="pos" style="font-size:12px">заявка на подбор</div>':q.who!=='agent'&&D.dict.obj.inqClosed.includes(q.stage)&&q.svc!=='refused'?'<div class="warn" style="font-size:12px">предложите подбор</div>':''}</td>
-      <td style="white-space:pre-wrap;min-width:160px;max-width:320px">${esc((q.result||q.note||'').slice(0,240))}</td>
+      <td style="white-space:pre-wrap;min-width:160px;max-width:320px">${esc((q.result||q.note||'').slice(0,240))}<div><button type="button" class="ghost" style="margin-top:5px">История и обсуждение</button></div></td>
       <td class="r">${(q.calls||[]).length||''}${last?` <a class="lnk" href="${esc(last.rec)}" target="_blank" rel="noopener" title="Последняя запись">▶</a>`:''}</td></tr>`}).join('')}
     </tbody></table></div>`}
 
@@ -3472,9 +3517,10 @@ function srchGo(it) {
   if (it.type === 'object') { const o = obj(it.id); if (o) { openObject(o); return; } }
   if (it.type === 'task') { const t = D.tasks.find(x => x.id === it.id); if (t) { go('tasks'); openTask(t); return; } }
   if (it.type === 'call') { go('calls'); return; }
-  if (it.type === 'inquiry') { go('calls'); return; }
+  if (it.type === 'inquiry') { go('calls'); openInq({id:it.id}); return; }
   if (it.type === 'kb') { V.kb = V.kb || {}; V.kb.sec = 'article'; V.kb.art = it.id; go('kb'); return; }
   if (it.type === 'comment') {
+    if(it.entity==='inquiry'){go('calls');openInq({discussionId:it.entityId});return}
     const map = { task: 'tasks', deal: 'deals', kb: 'kb', object: 'objects', client: 'clients', lead: 'leads' };
     go(map[it.entity] || 'calls');
     if (it.entity === 'kb') { V.kb.art = it.entityId; render(); }
@@ -3493,7 +3539,7 @@ async function bellLoad() {
     return r;
   } catch (_) { return null; }
 }
-const NOTIFICATION_TABS={task:'tasks',deal:'deals',kb:'kb',object:'objects',client:'clients',lead:'leads',call:'calls'};
+const NOTIFICATION_TABS={task:'tasks',deal:'deals',kb:'kb',object:'objects',client:'clients',lead:'leads',call:'calls',inquiry:'calls'};
 let notificationComment=null;
 async function goToNotification(item,ctx){
   const {entity,commentId}=item;
@@ -3510,6 +3556,9 @@ async function goToNotification(item,ctx){
     const record=data.items.find(entry=>String(entry.id)===id);
     if(record?.kind==='article')open=()=>{V.kb.sec='article';V.kb.art=id;render()};
     else if(record)open=()=>openNotificationDiscussion(item);
+  }else if(entity==='inquiry'){
+    const record=await api('getInquiryContext',id);
+    open=()=>openInq(record,{loaded:true});
   }else if(entity==='call'){
     const record=(CALLS.list||[]).find(call=>String(call.id)===id)||await api('getCall',id);
     if(record)open=()=>{
@@ -3615,7 +3664,7 @@ async function bellOpen() {
 /* ---------- запуск ---------- */
 async function init(){$('#sources').innerHTML=SOURCES.map(x=>`<option value="${esc(x)}">`).join('');render();
   try{apply(await api('crmLoad'))}catch(e){$('#app').innerHTML=`<div class="banner">Не удалось загрузить данные: ${esc(e.message)}. Обновите страницу.</div>`;return}
-  openObjectRoute();
+  if(!openObjectRoute())openInquiryRoute();
   if(location.hash==='#profile'){V.tab='leads';history.replaceState(null,'','#leads');render();openProfile()}
   setInterval(async()=>{if(document.hidden||saving>0||dlgCtx||dragId)return;
     try{const v=await api('getVersion');if(v!==version)apply(await api('crmLoad'))}catch(_){}},20000)}

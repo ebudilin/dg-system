@@ -100,6 +100,12 @@ function saveTx(db, u, q) {
   const prevRow = q.id ? db.prepare('SELECT data FROM inquiries WHERE id=?').get(str(q.id, 64)) : null;
   const prev = prevRow ? P(prevRow.data) : null;
   const { x, o } = clean(db, q, prev);
+  if (prev && prev.stage !== x.stage && Object.hasOwn(q, 'previousStageResult')) {
+    const result = str(q.previousStageResult, 3000).trim();
+    if (result !== (prev.result || '')) {
+      audit(db, u, 'итог этапа', 'обращение', x.id, prev, { ...prev, result });
+    }
+  }
   if (!prev) { x.userId = u.id; x.userName = u.name; }
   x.clientId = ensureClient(db, u, x, o);
   const resp = o.responsibleId || u.id;
@@ -137,12 +143,61 @@ function saveTx(db, u, q) {
 const stageTime = q => q.stageAt || q.updatedAt || q.at || 0;
 const hasShown = q => ['shown', 'thinking', 'talks', 'deposit', 'deal'].includes(q.stage) || (q.stage === 'declined' && q.showTaskId);
 
+function inquiryGroupKey(q) {
+  const phone = key10(q.phone);
+  const person = q.clientId ? ['client', q.clientId] : phone ? ['phone', phone] : ['inquiry', q.id];
+  return J([q.objectId, ...person]);
+}
+const discussionId = q => 'inq_' + require('node:crypto').createHash('sha256').update(inquiryGroupKey(q)).digest('hex').slice(0, 48);
+
+function inquiryGroup(db, id) {
+  id = str(id, 64);
+  const row = db.prepare('SELECT data FROM inquiries WHERE id=?').get(id);
+  const q = row && P(row.data);
+  const rows = q
+    ? db.prepare('SELECT data FROM inquiries WHERE object_id=?').all(q.objectId)
+    : db.prepare('SELECT data FROM inquiries').all();
+  const key = q ? discussionId(q) : id;
+  return rows.map(r => P(r.data)).filter(x => x && discussionId(x) === key);
+}
+
+function inquiryDiscussionTitle(db, id) {
+  const q = inquiryGroup(db, id)[0];
+  if (!q) return '';
+  const client = q.clientId && P(db.prepare('SELECT data FROM counterparties WHERE id=?').get(q.clientId)?.data);
+  const o = getObj(db, q.objectId);
+  return [client?.name || q.name || fmtPhone(q.phone), o && objName(o)].filter(Boolean).join(' · ');
+}
+
+function inquiryStageHistory(db, group) {
+  const ids = group.map(q => q.id);
+  const auditRows = db.prepare("SELECT * FROM audit WHERE entity='обращение' AND entity_id IN (" + ids.map(() => '?').join(',') + ") AND action IN ('создание','изменение','итог этапа') ORDER BY at,id").all(...ids);
+  const snapshots = [];
+  const add = (q, at, by) => {
+    if (!q || !q.stage) return;
+    snapshots.push({ at, stage: q.stage, showAt: q.showAt || null, result: q.result || '', reason: q.reason || '', note: q.note || '', channel: q.channel || '', by: by || '' });
+  };
+  const seen = new Set();
+  for (const r of auditRows) {
+    const before = P(r.before), after = P(r.after);
+    if (!seen.has(r.entity_id) && before) add(before, stageTime(before), before.userName);
+    seen.add(r.entity_id);
+    if (after && (!before || ['stage','showAt','result','reason'].some(key => (before[key] || '') !== (after[key] || '')))) {
+      add(after, r.at, r.user_name);
+    }
+  }
+  for (const q of group) if (!seen.has(q.id)) add(q, stageTime(q), q.userName);
+  snapshots.sort((a, b) => a.at - b.at);
+  return snapshots.filter((entry, i) => {
+    const previous = snapshots[i - 1];
+    return !previous || ['stage','showAt','result','reason','note','channel'].some(key => previous[key] !== entry[key]);
+  });
+}
+
 function currentInquiries(inquiries) {
   const groups = new Map();
   for (const q of inquiries) {
-    const phone = key10(q.phone);
-    const person = q.clientId ? ['client', q.clientId] : phone ? ['phone', phone] : ['inquiry', q.id];
-    const key = J([q.objectId, ...person]);
+    const key = inquiryGroupKey(q);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(q);
   }
@@ -199,6 +254,13 @@ def('getInquiry', null, (db, u, id) => {
   if (!r) throw new ApiError('Обращение не найдено.');
   const q = P(r.data);
   return Object.assign(q, { calls: callsFor(db, q.phone) });
+});
+
+def('getInquiryContext', null, (db, u, id) => {
+  const group = inquiryGroup(db, id);
+  if (!group.length) throw new ApiError('Обращение не найдено.');
+  const current = currentInquiries(group)[0];
+  return { ...current, discussionId: discussionId(current), stageHistory: inquiryStageHistory(db, group), calls: callsFor(db, current.phone) };
 });
 
 def('saveInquiry', 'crm_w', (db, u, q) => {
@@ -294,4 +356,4 @@ function inquiryCounts(db) {
   return out;
 }
 
-module.exports = { saveTx, inquiryCounts, vnums, key10, fmtPhone };
+module.exports = { saveTx, inquiryCounts, inquiryDiscussionTitle, vnums, key10, fmtPhone };

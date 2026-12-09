@@ -11,7 +11,7 @@ const { getMeta } = require('./db');
 // Какие сущности можно обсуждать.
 const ENTITIES = {
   task: 'задача', deal: 'сделка', kb: 'материал справочника',
-  object: 'объект', client: 'клиент', lead: 'заявка', call: 'звонок'
+  object: 'объект', client: 'клиент', lead: 'заявка', call: 'звонок', inquiry: 'обращение'
 };
 const MAX_FILE = 25e6;                       // один файл — не больше 25 МБ
 const MAX_FILES = 8;                         // вложений в комментарии
@@ -42,6 +42,7 @@ function writeOk(db, u, entity) {
 }
 function entityTitle(db, entity, id) {
   try {
+    if (entity === 'inquiry') return require('./inquiries').inquiryDiscussionTitle(db, id);
     if (entity === 'task') { const r = db.prepare('SELECT data FROM tasks WHERE id=?').get(id); const x = P(r && r.data); return x ? x.title : ''; }
     if (entity === 'deal') { const r = db.prepare('SELECT data FROM deals WHERE id=?').get(id); const x = P(r && r.data); return x ? (x.client || '') + (x.object ? ' · ' + x.object : '') : ''; }
     if (entity === 'client') { const r = db.prepare('SELECT data FROM counterparties WHERE id=?').get(id); const x = P(r && r.data); return x ? x.name : ''; }
@@ -162,6 +163,7 @@ function notify(db, author, c) {
 }
 function maxLink(db, entity, id) {
   const base = 'https://crm.fedset.ru';
+  if (entity === 'inquiry') return base + '/#inquiry/' + encodeURIComponent(id);
   if (entity === 'task') return base + '/#tasks';
   if (entity === 'deal') return base + '/#deals';
   if (entity === 'kb') return base + '/#kb';
