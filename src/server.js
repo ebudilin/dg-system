@@ -23,6 +23,14 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DB_FILE = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'dg.sqlite');
 const PUB = path.join(__dirname, '..', 'public');
 const COOKIE = 'dg_s';
+const RELEASE = (() => {
+  try {
+    const revision = process.env.DG_RELEASE || require('node:child_process').execFileSync(
+      '/usr/bin/git', ['rev-parse', 'HEAD'], { cwd: path.join(__dirname, '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
+    ).trim();
+    return /^[a-f0-9]{40}$/.test(revision) ? revision : '';
+  } catch (_) { return ''; }
+})();
 
 const db = open(DB_FILE);
 setInterval(() => { try { auth.purgeSessions(db); } catch (_) {} }, 3600e3).unref();
@@ -98,7 +106,7 @@ async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
 
-  if (p === '/health') return send(res, 200, 'ok');
+  if (p === '/health') return send(res, 200, 'ok', null, RELEASE ? { 'X-DG-Release': RELEASE } : {});
 
   if (p === '/login' && req.method === 'GET') {
     if (currentUser(req)) return send(res, 302, '', null, { Location: '/' });
