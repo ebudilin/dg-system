@@ -2330,7 +2330,7 @@ window.addEventListener('hashchange',()=>{
   if(!D||location.hash===objectPage?.hash)return;
   if(!mayLeaveObject()){history.pushState(null,'',objectPage.hash);return}
   closeObjectPage();
-  if(openObjectRoute()||openInquiryRoute())return;
+  if(openObjectRoute()||openInquiryRoute()||openCallRoute())return;
   V.tab=location.hash.slice(1)||'today';
   render();
 });
@@ -3141,9 +3141,30 @@ const CALL_KINDS = [
 ];
 let CALLFORM = null;
 
-function openCall(id){
-  const c = (CALLS.list || []).find(x => x.id === id);
-  if (!c) return;
+function openCallRoute(){
+  const match=location.hash.match(/^#call\/([^/]+)$/);
+  if(!match)return false;
+  V.tab='calls';
+  render();
+  openCall(match[1]);
+  return true;
+}
+
+async function openCall(id){
+  const ctx=dlgCtx;
+  const hash=location.hash;
+  let c;
+  try {
+    const [record, inquiries] = await Promise.all([
+      api('getCall',id),
+      IQ.list || api('listAllInquiries')
+    ]);
+    c=record;
+    if(!IQ.list)IQ.list=inquiries;
+  }
+  catch(error) { toast(error.message); return; }
+  if(dlgCtx!==ctx||location.hash!==hash)return;
+  if(!c){toast('Звонок не найден.');return}
   const iq = callInquiry(c);
   // начальный тип определяем по тому, что уже известно о звонке
   let kind = 'object';
@@ -3154,7 +3175,7 @@ function openCall(id){
   else kind = iq ? 'object' : 'object';
 
   CALLFORM = {
-    id: c.id, kind,
+    id: c.id, record: c, kind,
     objectId: iq ? iq.objectId : '',
     who: iq ? (iq.who || 'buyer') : 'buyer',
     agency: iq ? (iq.agency || '') : '',
@@ -3172,7 +3193,7 @@ function openCall(id){
 }
 
 function drawCallForm(){
-  const c = (CALLS.list || []).find(x => x.id === CALLFORM.id);
+  const c = CALLFORM.record;
   if (!c) return;
   const f = CALLFORM, OD = D.dict.obj;
   const dir = c.dir === 'in' ? (c.lost ? 'пропущенный входящий' : 'входящий') : 'исходящий';
@@ -3221,6 +3242,9 @@ function drawCallForm(){
       ${c.rec ? ` · <a class="lnk" href="${esc(c.rec)}" target="_blank" rel="noopener">▶ запись</a>` : ''}
       ${c.clientId && cl(c.clientId) ? ` · клиент: <a class="lnk" href="#" data-open-client="${esc(c.clientId)}">${esc(clName(c.clientId))}</a>` : ''}</p>
     ${c.status !== 'new' ? `<p class="note" style="margin:0 0 12px">Уже разобран: <b>${esc({object:'по объекту',lead:'заявка',spam:'спам',other:'другое',ignored:'не клиент',linked:'связан с клиентом'}[c.status] || c.status)}</b>. Можно изменить.</p>` : ''}
+    ${c.transcript ? `<details class="card" open><summary>Расшифровка звонка</summary>
+      <div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(c.transcript)}</div>
+    </details>` : ''}
     <h3>Тип звонка</h3>
     <div class="ck-kinds">${kindBtns}</div>
     <div class="ck-body" style="margin-top:14px">${body}</div>
@@ -3242,7 +3266,7 @@ function readCallForm(){
 
 async function saveCallForm(){
   readCallForm();
-  const f = CALLFORM, c = (CALLS.list || []).find(x => x.id === f.id);
+  const f = CALLFORM, c = f.record;
   if (!c) return;
   const btn = form.querySelector('[data-ck-save]');
   if (btn) btn.disabled = true;
@@ -3664,7 +3688,7 @@ async function bellOpen() {
 /* ---------- запуск ---------- */
 async function init(){$('#sources').innerHTML=SOURCES.map(x=>`<option value="${esc(x)}">`).join('');render();
   try{apply(await api('crmLoad'))}catch(e){$('#app').innerHTML=`<div class="banner">Не удалось загрузить данные: ${esc(e.message)}. Обновите страницу.</div>`;return}
-  if(!openObjectRoute())openInquiryRoute();
+  openObjectRoute()||openInquiryRoute()||openCallRoute();
   if(location.hash==='#profile'){V.tab='leads';history.replaceState(null,'','#leads');render();openProfile()}
   setInterval(async()=>{if(document.hidden||saving>0||dlgCtx||dragId)return;
     try{const v=await api('getVersion');if(v!==version)apply(await api('crmLoad'))}catch(_){}},20000)}

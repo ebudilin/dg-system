@@ -158,9 +158,27 @@ def('saveNovofonSettings', 'owner', (db, u, x) => {
 def('novofonSyncNow', 'owner', (db) => sync(db, true).then(r => Object.assign({ settings: pub(S(db)) }, r)));
 
 const callForCrm = r => Object.assign(P(r.data) || {}, { status: r.status, clientId: r.client_id || '' });
+function storeTranscript(db, event) {
+  const rawId = event.call_session_id;
+  const id = typeof rawId === 'string' || Number.isSafeInteger(rawId) ? String(rawId) : '';
+  if (!/^\d{1,64}$/.test(id) || typeof event.text !== 'string' || !event.text.trim()) {
+    throw new ApiError('Укажите идентификатор звонка и текст расшифровки.');
+  }
+  db.prepare(`
+    INSERT INTO call_transcripts(call_id, transcript, received_at) VALUES (?, ?, ?)
+    ON CONFLICT(call_id) DO NOTHING
+  `).run(id, event.text, Date.now());
+}
+
 def('getCall', null, (db, u, id) => {
-  const row = db.prepare('SELECT data, status, client_id FROM calls WHERE id=?').get(str(id, 64));
-  return row ? callForCrm(row) : null;
+  const row = db.prepare(`
+    SELECT c.data, c.status, c.client_id, t.transcript
+    FROM calls c
+    LEFT JOIN call_transcripts t ON t.call_id = c.id AND c.direction = 'in' AND c.is_lost = 0
+    WHERE c.id = ?
+  `).get(str(id, 64));
+  if (!row) return null;
+  return { ...callForCrm(row), transcript: row.transcript };
 });
 
 def('listCalls', null, (db, u, days) => {
@@ -278,4 +296,4 @@ def('novofonEmployees', 'owner', async (db) => {
 
 function newCount(db) { return (db.prepare("SELECT COUNT(DISTINCT phone) n FROM calls WHERE status='new'").get() || {}).n || 0; }
 
-module.exports = { start, sync, newCount, fmtPhone, key10 };
+module.exports = { start, sync, newCount, fmtPhone, key10, storeTranscript };

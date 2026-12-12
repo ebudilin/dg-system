@@ -4,7 +4,7 @@ const { DatabaseSync } = require('node:sqlite');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCHEMA = 8;
+const SCHEMA = 9;
 
 function open(file) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -195,6 +195,15 @@ function migrate(db) {
       const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
       if (!cols.includes('prefs')) db.exec("ALTER TABLE users ADD COLUMN prefs TEXT NOT NULL DEFAULT '{}'");
       setMeta(db, 'schema', '6');
+    });
+  }
+  if (Number(getMeta(db, 'schema') || 0) < 9) {
+    safetyCopy(db, 'schema-9');
+    tx(db, () => {
+      db.exec(`CREATE TABLE IF NOT EXISTS call_transcripts (
+        call_id TEXT PRIMARY KEY, transcript TEXT NOT NULL, received_at INTEGER NOT NULL
+      )`);
+      setMeta(db, 'schema', '9');
     });
   }
 }

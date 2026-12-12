@@ -1,6 +1,7 @@
 'use strict';
 // Веб-сервер системы «Дорогой Город». Без внешних зависимостей: Node.js 22+.
 const http = require('node:http');
+const { timingSafeEqual } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { open } = require('./db');
@@ -107,6 +108,25 @@ async function handle(req, res) {
   const p = url.pathname;
 
   if (p === '/health') return send(res, 200, 'ok', null, RELEASE ? { 'X-DG-Release': RELEASE } : {});
+
+  if (p === '/hooks/novofon/transcript' && req.method === 'POST') {
+    const secret = process.env.NOVOFON_TRANSCRIPT_SECRET;
+    if (!secret) return json(res, 404, { error: 'Не найдено' });
+    let event;
+    try {
+      event = JSON.parse(await readBody(req, 2e6));
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw new ApiError('Ожидается JSON.');
+    }
+    const provided = Buffer.from(typeof event?.secret === 'string' ? event.secret : '');
+    const expected = Buffer.from(secret);
+    if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
+      return json(res, 403, { error: 'Запрос отклонён.' });
+    }
+    NOVOFON.storeTranscript(db, event);
+    return json(res, 200, { ok: true });
+  }
 
   if (p === '/login' && req.method === 'GET') {
     if (currentUser(req)) return send(res, 302, '', null, { Location: '/' });
